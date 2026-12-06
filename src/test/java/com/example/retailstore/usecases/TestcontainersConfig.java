@@ -14,7 +14,7 @@ import org.testcontainers.utility.DockerImageName;
 public class TestcontainersConfig {
 
     @Container
-    MailpitContainer mailpit = new MailpitContainer("axllent/mailpit:v1.31");
+    MailpitContainer mailpit = new MailpitContainer("axllent/mailpit:v1.34");
 
     @Bean
     @ServiceConnection
@@ -25,6 +25,6 @@ public class TestcontainersConfig {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
+        return new PostgreSQLContainer(DockerImageName.parse("postgres:19-alpine"));
     }
 }
