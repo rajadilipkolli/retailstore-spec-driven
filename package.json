@@ -73,7 +73,7 @@
     "@vaadin/popover": "25.3.8",
     "@vaadin/progress-bar": "25.3.8",
     "@vaadin/radio-group": "25.3.8",
-    "@vaadin/react-components": "25.3.8",
+    "@vaadin/react-components": "25.3.9",
     "@vaadin/scroller": "25.3.8",
     "@vaadin/select": "25.3.8",
     "@vaadin/side-nav": "25.3.8",
