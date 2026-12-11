@@ -15,8 +15,7 @@
         <spotless.version>3.12.0</spotless.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
-        <taikai.version>3.0.0</taikai.version>
-        <tc-mailpit.version>1.4.0</tc-mailpit.version>
+        <taikai.version>3.0.0</taikai.ver3.1.0</tc-mailpit.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
     </properties>
 
