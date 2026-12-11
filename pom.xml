@@ -9,8 +9,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <vaadin.version>25.3.7</vaadin.version>
-        <spring-modulith.version>2.2.0</spring-modulith.version>
+        <vaadin.version>25.3.7</vaa25.3.8</spring-modulith.version>
 
         <spotless.version>3.12.0</spotless.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
