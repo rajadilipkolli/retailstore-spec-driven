@@ -285,8 +285,11 @@
                 <version>${spotless.version}</version>
                 <configuration>
                     <java>
+                        <shortenFullyQualifiedTypes/>
                         <importOrder/>
                         <removeUnusedImports/>
+                        <expandWildcardImports/>
+                        <forbidWildcardImports/>
                         <formatAnnotations/>
                         <palantirJavaFormat>
                             <version>${palantir-java-format.version}</version>
