@@ -75,7 +75,7 @@ class UC006SecureLoginTest extends BaseIT {
                         .param("password", ADMIN_PASSWORD)
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/home"));
+                .andExpect(redirectedUrl("/dashboard"));
     }
 
     @Test
@@ -84,13 +84,13 @@ class UC006SecureLoginTest extends BaseIT {
     }
 
     @Test
-    void mainFlow_validOnboardedUserIsRedirectedToHome() throws Exception {
+    void mainFlow_validOnboardedUserIsRedirectedToDashboard() throws Exception {
         mockMvc.perform(post("/login")
                         .param("username", "manager@example.com")
                         .param("password", "password")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/home"));
+                .andExpect(redirectedUrl("/dashboard"));
     }
 
     @Test
