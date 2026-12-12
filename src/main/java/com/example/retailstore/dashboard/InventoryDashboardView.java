@@ -15,13 +15,13 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import com.vaadin.flow.server.auth.PermitAll;
 import java.util.Objects;
 
-/** Public inventory overview with current metrics, alerts, and recent activity. */
+/** Inventory overview with current metrics, alerts, and recent activity. */
 @Route("")
 @RouteAlias("dashboard")
-@AnonymousAllowed
+@PermitAll
 public class InventoryDashboardView extends VerticalLayout {
 
     private final InventoryDashboardService dashboardService;
