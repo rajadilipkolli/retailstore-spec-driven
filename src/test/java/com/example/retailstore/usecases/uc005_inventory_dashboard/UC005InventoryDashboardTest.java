@@ -19,14 +19,16 @@ import com.example.retailstore.usecases.TestcontainersConfig;
 import com.vaadin.browserless.SpringBrowserlessTest;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.server.Command;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,40 +146,31 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
     @WithMockUser(roles = "ADMIN")
     void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() {
         Product product = createProduct("SKU-508", "Hand Saw", "Tools", "6.00", 8, 2);
-        UI firstUi = mock(UI.class);
-        UI secondUi = mock(UI.class);
-        AtomicInteger refreshCount = new AtomicInteger();
-        AtomicReference<InventoryDashboardService.Snapshot> firstSnapshot = new AtomicReference<>();
-        AtomicReference<InventoryDashboardService.Snapshot> secondSnapshot = new AtomicReference<>();
-        when(firstUi.isAttached()).thenReturn(true);
-        when(secondUi.isAttached()).thenReturn(true);
-        doAnswer(invocation -> {
-                    invocation.<Command>getArgument(0).execute();
-                    return null;
-                })
-                .when(firstUi)
-                .access(any(Command.class));
-        doAnswer(invocation -> {
-                    invocation.<Command>getArgument(0).execute();
-                    return null;
-                })
-                .when(secondUi)
-                .access(any(Command.class));
-        dashboardService.registerDashboard(firstUi, snapshot -> {
-            refreshCount.incrementAndGet();
-            firstSnapshot.set(snapshot);
-        });
-        dashboardService.registerDashboard(secondUi, secondSnapshot::set);
+        List<UI> dashboards = List.of(mock(UI.class), mock(UI.class), mock(UI.class));
+        List<InventoryDashboardService.Snapshot> snapshots = new ArrayList<>();
+        AtomicBoolean firstAccess = new AtomicBoolean(true);
+        for (UI ui : dashboards) {
+            when(ui.isAttached()).thenReturn(true);
+            doAnswer(invocation -> {
+                        if (firstAccess.getAndSet(false)) {
+                            throw new UIDetachedException();
+                        }
+                        invocation.<Command>getArgument(0).execute();
+                        return null;
+                    })
+                    .when(ui)
+                    .access(any(Command.class));
+            dashboardService.registerDashboard(ui, snapshots::add);
+        }
 
         try {
             stockService.adjust(Objects.requireNonNull(product.getId()), StockChangeType.OUT, 3, "Job usage");
 
-            assertThat(refreshCount).hasValue(1);
-            assertThat(firstSnapshot.get()).isSameAs(secondSnapshot.get());
-            assertThat(dashboardService.snapshot().totalInventoryValue()).isEqualByComparingTo("30.00");
+            assertThat(snapshots).hasSize(2);
+            assertThat(snapshots.getFirst()).isSameAs(snapshots.getLast());
+            assertThat(snapshots.getFirst().totalInventoryValue()).isEqualByComparingTo("30.00");
         } finally {
-            dashboardService.unregisterDashboard(firstUi);
-            dashboardService.unregisterDashboard(secondUi);
+            dashboards.forEach(dashboardService::unregisterDashboard);
         }
         assertThat(dashboardService.snapshot().recentChanges()).hasSize(1);
     }

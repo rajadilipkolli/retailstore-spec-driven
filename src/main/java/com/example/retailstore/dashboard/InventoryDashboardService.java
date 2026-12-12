@@ -10,6 +10,7 @@ import com.example.retailstore.stock.StockHistoryRepository;
 import com.example.retailstore.stock.StockLevelChanged;
 import com.example.retailstore.stock.StockService;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
@@ -19,10 +20,13 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Provides current inventory metrics and refresh notifications for dashboard sessions. */
 @Service
@@ -32,6 +36,7 @@ public class InventoryDashboardService {
     private final StockService stockService;
     private final StockHistoryRepository historyRepository;
     private final LowStockAlertService alertService;
+    private final TransactionTemplate snapshotTransaction;
     private final ConcurrentMap<UI, Consumer<Snapshot>> dashboardRefreshers = new ConcurrentHashMap<>();
 
     /** Dependencies for current catalog, stock, history, and alert data. */
@@ -39,24 +44,32 @@ public class InventoryDashboardService {
             ProductService productService,
             StockService stockService,
             StockHistoryRepository historyRepository,
-            LowStockAlertService alertService) {
+            LowStockAlertService alertService,
+            PlatformTransactionManager transactionManager) {
         this.productService = productService;
         this.stockService = stockService;
         this.historyRepository = historyRepository;
         this.alertService = alertService;
+        this.snapshotTransaction = new TransactionTemplate(transactionManager);
+        // An AFTER_COMMIT listener can still have the completed write transaction bound to its thread.
+        this.snapshotTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.snapshotTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        this.snapshotTransaction.setReadOnly(true);
     }
 
     /** Calculates a current snapshot of inventory metrics and the dashboard's ranked lists. */
-    @Transactional(readOnly = true)
     public Snapshot snapshot() {
+        return Objects.requireNonNull(snapshotTransaction.execute(status -> readSnapshot()));
+    }
+
+    private Snapshot readSnapshot() {
         List<Product> products = productService.listAll();
         List<Long> productIds = products.stream()
                 .map(product -> Objects.requireNonNull(product.getId()))
                 .toList();
         Map<Long, Stock> stocks = stockService.findByProductIds(productIds);
         Map<Long, Product> productsById = products.stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        product -> Objects.requireNonNull(product.getId()), product -> product));
+                .collect(Collectors.toMap(product -> Objects.requireNonNull(product.getId()), product -> product));
 
         List<InventoryItem> inventoryItems = products.stream()
                 .map(product -> {
@@ -117,11 +130,17 @@ public class InventoryDashboardService {
     public void stockLevelChanged(StockLevelChanged event) {
         if (dashboardRefreshers.isEmpty()) return;
         Snapshot snapshot = snapshot();
-        dashboardRefreshers.forEach((ui, refresh) -> ui.access(() -> {
-            if (ui.isAttached()) {
-                refresh.accept(snapshot);
+        dashboardRefreshers.forEach((ui, refresh) -> {
+            try {
+                ui.access(() -> {
+                    if (ui.isAttached()) {
+                        refresh.accept(snapshot);
+                    }
+                });
+            } catch (UIDetachedException ignored) {
+                dashboardRefreshers.remove(ui, refresh);
             }
-        }));
+        });
     }
 
     private RecentStockChange toRecentStockChange(StockHistory history, Map<Long, Product> productsById) {

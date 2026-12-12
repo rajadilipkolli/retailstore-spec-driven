@@ -184,6 +184,9 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <systemPropertyVariables>
+                        <spring.profiles.default>dev</spring.profiles.default>
+                    </systemPropertyVariables>
                     <image>
                         <name>retailstore/${project.artifactId}</name>
                     </image>

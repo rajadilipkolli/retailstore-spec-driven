@@ -51,9 +51,10 @@ public class InventoryDashboardView extends VerticalLayout {
         layout.setWidthFull();
         layout.setFlexGrow(1, content);
         add(layout);
-        refresh(dashboardService.snapshot());
-
-        addAttachListener(event -> dashboardService.registerDashboard(event.getUI(), this::refresh));
+        addAttachListener(event -> {
+            dashboardService.registerDashboard(event.getUI(), this::refresh);
+            refresh(dashboardService.snapshot());
+        });
         addDetachListener(event -> dashboardService.unregisterDashboard(event.getUI()));
     }
 
