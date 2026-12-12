@@ -26,6 +26,7 @@ import com.vaadin.flow.server.Command;
 import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,26 +142,42 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void br04_stockChangesNotifyDashboardsAndRecalculateMetrics() {
+    void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() {
         Product product = createProduct("SKU-508", "Hand Saw", "Tools", "6.00", 8, 2);
-        UI ui = mock(UI.class);
+        UI firstUi = mock(UI.class);
+        UI secondUi = mock(UI.class);
         AtomicInteger refreshCount = new AtomicInteger();
-        when(ui.isAttached()).thenReturn(true);
+        AtomicReference<InventoryDashboardService.Snapshot> firstSnapshot = new AtomicReference<>();
+        AtomicReference<InventoryDashboardService.Snapshot> secondSnapshot = new AtomicReference<>();
+        when(firstUi.isAttached()).thenReturn(true);
+        when(secondUi.isAttached()).thenReturn(true);
         doAnswer(invocation -> {
                     invocation.<Command>getArgument(0).execute();
                     return null;
                 })
-                .when(ui)
+                .when(firstUi)
                 .access(any(Command.class));
-        dashboardService.registerDashboard(ui, refreshCount::incrementAndGet);
+        doAnswer(invocation -> {
+                    invocation.<Command>getArgument(0).execute();
+                    return null;
+                })
+                .when(secondUi)
+                .access(any(Command.class));
+        dashboardService.registerDashboard(firstUi, snapshot -> {
+            refreshCount.incrementAndGet();
+            firstSnapshot.set(snapshot);
+        });
+        dashboardService.registerDashboard(secondUi, secondSnapshot::set);
 
         try {
             stockService.adjust(Objects.requireNonNull(product.getId()), StockChangeType.OUT, 3, "Job usage");
 
             assertThat(refreshCount).hasValue(1);
+            assertThat(firstSnapshot.get()).isSameAs(secondSnapshot.get());
             assertThat(dashboardService.snapshot().totalInventoryValue()).isEqualByComparingTo("30.00");
         } finally {
-            dashboardService.unregisterDashboard(ui);
+            dashboardService.unregisterDashboard(firstUi);
+            dashboardService.unregisterDashboard(secondUi);
         }
         assertThat(dashboardService.snapshot().recentChanges()).hasSize(1);
     }

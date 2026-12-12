@@ -63,14 +63,7 @@ npm install --save-dev playwright
 npx playwright install --with-deps chromium
 ```
 
-Then start the application with `mvn spring-boot:run` and run the Playwright checks against `http://localhost:8080`.
-
-Local `dev` profile credentials:
-
-- Email: `admin@retailstore.com`
-- Password: `Admin@1234`
-
-Override the password with `APP_ADMIN_PASSWORD`.
+Then start the application with `mvn spring-boot:run`. The `dev` profile creates the local administrator account (`admin@retailstore.com`) if it does not already exist. Set `APP_ADMIN_PASSWORD` to a strong password before starting the app; no default administrator password is provided.
 
 ## More
 

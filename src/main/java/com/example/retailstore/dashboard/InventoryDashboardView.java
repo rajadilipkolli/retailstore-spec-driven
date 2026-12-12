@@ -51,7 +51,7 @@ public class InventoryDashboardView extends VerticalLayout {
         layout.setWidthFull();
         layout.setFlexGrow(1, content);
         add(layout);
-        refresh();
+        refresh(dashboardService.snapshot());
 
         addAttachListener(event -> dashboardService.registerDashboard(event.getUI(), this::refresh));
         addDetachListener(event -> dashboardService.unregisterDashboard(event.getUI()));
@@ -95,10 +95,10 @@ public class InventoryDashboardView extends VerticalLayout {
                 .addColumn(InventoryItem::quantityOnHand)
                 .setHeader("Quantity")
                 .setSortable(true);
-        mostValuableGrid.addColumn(item -> item.unitCost().toPlainString()).setHeader("Unit cost");
         mostValuableGrid
                 .addColumn(item -> item.totalValue().toPlainString())
                 .setHeader("Total value")
+                .setComparator(InventoryItem::totalValue)
                 .setSortable(true);
         mostValuableGrid.asSingleSelect().addValueChangeListener(event -> {
             if (event.getValue() != null) {
@@ -107,8 +107,7 @@ public class InventoryDashboardView extends VerticalLayout {
         });
     }
 
-    private void refresh() {
-        Snapshot snapshot = dashboardService.snapshot();
+    private void refresh(Snapshot snapshot) {
         metrics.removeAll();
         metrics.add(
                 metric("Total products", snapshot.productCount(), "/products"),

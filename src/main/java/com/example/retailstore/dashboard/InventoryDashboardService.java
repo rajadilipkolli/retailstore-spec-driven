@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
@@ -31,7 +32,7 @@ public class InventoryDashboardService {
     private final StockService stockService;
     private final StockHistoryRepository historyRepository;
     private final LowStockAlertService alertService;
-    private final ConcurrentMap<UI, Runnable> dashboardRefreshers = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UI, Consumer<Snapshot>> dashboardRefreshers = new ConcurrentHashMap<>();
 
     /** Dependencies for current catalog, stock, history, and alert data. */
     public InventoryDashboardService(
@@ -102,7 +103,7 @@ public class InventoryDashboardService {
     }
 
     /** Registers the current UI for refreshes after committed stock changes. */
-    public void registerDashboard(UI ui, Runnable refresh) {
+    public void registerDashboard(UI ui, Consumer<Snapshot> refresh) {
         dashboardRefreshers.put(ui, refresh);
     }
 
@@ -114,9 +115,11 @@ public class InventoryDashboardService {
     /** Refreshes open dashboards only after the stock change and its alert reconciliation commit. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void stockLevelChanged(StockLevelChanged event) {
+        if (dashboardRefreshers.isEmpty()) return;
+        Snapshot snapshot = snapshot();
         dashboardRefreshers.forEach((ui, refresh) -> ui.access(() -> {
             if (ui.isAttached()) {
-                refresh.run();
+                refresh.accept(snapshot);
             }
         }));
     }
