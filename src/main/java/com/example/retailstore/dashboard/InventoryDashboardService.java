@@ -1,0 +1,160 @@
+package com.example.retailstore.dashboard;
+
+import com.example.retailstore.alerts.LowStockAlertService;
+import com.example.retailstore.catalog.Product;
+import com.example.retailstore.catalog.ProductService;
+import com.example.retailstore.stock.Stock;
+import com.example.retailstore.stock.StockChangeType;
+import com.example.retailstore.stock.StockHistory;
+import com.example.retailstore.stock.StockHistoryRepository;
+import com.example.retailstore.stock.StockLevelChanged;
+import com.example.retailstore.stock.StockService;
+import com.vaadin.flow.component.UI;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/** Provides current inventory metrics and refresh notifications for dashboard sessions. */
+@Service
+public class InventoryDashboardService {
+
+    private final ProductService productService;
+    private final StockService stockService;
+    private final StockHistoryRepository historyRepository;
+    private final LowStockAlertService alertService;
+    private final ConcurrentMap<UI, Runnable> dashboardRefreshers = new ConcurrentHashMap<>();
+
+    /** Dependencies for current catalog, stock, history, and alert data. */
+    public InventoryDashboardService(
+            ProductService productService,
+            StockService stockService,
+            StockHistoryRepository historyRepository,
+            LowStockAlertService alertService) {
+        this.productService = productService;
+        this.stockService = stockService;
+        this.historyRepository = historyRepository;
+        this.alertService = alertService;
+    }
+
+    /** Calculates a current snapshot of inventory metrics and the dashboard's ranked lists. */
+    @Transactional(readOnly = true)
+    public Snapshot snapshot() {
+        List<Product> products = productService.listAll();
+        List<Long> productIds = products.stream()
+                .map(product -> Objects.requireNonNull(product.getId()))
+                .toList();
+        Map<Long, Stock> stocks = stockService.findByProductIds(productIds);
+        Map<Long, Product> productsById = products.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        product -> Objects.requireNonNull(product.getId()), product -> product));
+
+        List<InventoryItem> inventoryItems = products.stream()
+                .map(product -> {
+                    Long productId = Objects.requireNonNull(product.getId());
+                    Stock stock = Objects.requireNonNull(stocks.get(productId));
+                    BigDecimal totalValue =
+                            product.getUnitCost().multiply(BigDecimal.valueOf(stock.getQuantityOnHand()));
+                    return new InventoryItem(
+                            productId,
+                            product.getSku(),
+                            product.getName(),
+                            stock.getQuantityOnHand(),
+                            product.getUnitCost(),
+                            totalValue);
+                })
+                .toList();
+
+        BigDecimal totalInventoryValue =
+                inventoryItems.stream().map(InventoryItem::totalValue).reduce(BigDecimal.ZERO, BigDecimal::add);
+        long categoryCount =
+                products.stream().map(Product::getCategory).distinct().count();
+        long zeroStockCount = inventoryItems.stream()
+                .filter(item -> item.quantityOnHand() == 0)
+                .count();
+        List<InventoryItem> mostValuableItems = inventoryItems.stream()
+                .sorted(Comparator.comparing(InventoryItem::totalValue)
+                        .reversed()
+                        .thenComparing(InventoryItem::name, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(InventoryItem::sku))
+                .limit(10)
+                .toList();
+        List<RecentStockChange> recentChanges = historyRepository.findTop10ByOrderByTimestampDescIdDesc().stream()
+                .map(history -> toRecentStockChange(history, productsById))
+                .toList();
+
+        return new Snapshot(
+                products.size(),
+                categoryCount,
+                totalInventoryValue,
+                alertService.activeAlerts().size(),
+                zeroStockCount,
+                recentChanges,
+                mostValuableItems);
+    }
+
+    /** Registers the current UI for refreshes after committed stock changes. */
+    public void registerDashboard(UI ui, Runnable refresh) {
+        dashboardRefreshers.put(ui, refresh);
+    }
+
+    /** Removes a dashboard UI when its view is detached. */
+    public void unregisterDashboard(UI ui) {
+        dashboardRefreshers.remove(ui);
+    }
+
+    /** Refreshes open dashboards only after the stock change and its alert reconciliation commit. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void stockLevelChanged(StockLevelChanged event) {
+        dashboardRefreshers.forEach((ui, refresh) -> ui.access(() -> {
+            if (ui.isAttached()) {
+                refresh.run();
+            }
+        }));
+    }
+
+    private RecentStockChange toRecentStockChange(StockHistory history, Map<Long, Product> productsById) {
+        Product product = Objects.requireNonNull(
+                productsById.get(history.getProductId()), "Stock history references a missing product.");
+        return new RecentStockChange(
+                history.getProductId(),
+                product.getSku(),
+                product.getName(),
+                history.getQuantity(),
+                history.getChangeType(),
+                history.getReason(),
+                history.getTimestamp());
+    }
+
+    /** A point-in-time summary used by the dashboard view. */
+    public record Snapshot(
+            long productCount,
+            long categoryCount,
+            BigDecimal totalInventoryValue,
+            long lowStockAlertCount,
+            long zeroStockProductCount,
+            List<RecentStockChange> recentChanges,
+            List<InventoryItem> mostValuableItems) {}
+
+    /** An inventory item ranked by the total value of its current stock. */
+    public record InventoryItem(
+            Long productId, String sku, String name, int quantityOnHand, BigDecimal unitCost, BigDecimal totalValue) {}
+
+    /** A recent stock adjustment with its associated product details. */
+    public record RecentStockChange(
+            Long productId,
+            String sku,
+            String productName,
+            int quantity,
+            StockChangeType changeType,
+            String reason,
+            Instant timestamp) {}
+}

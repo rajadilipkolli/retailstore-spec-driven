@@ -51,6 +51,8 @@ public class SecurityConfiguration {
                                 "/forgot-password",
                                 "/reset-password",
                                 "/styles.css",
+                                "/",
+                                "/dashboard",
                                 "/products",
                                 "/products/**",
                                 "/stock",
@@ -65,7 +67,7 @@ public class SecurityConfiguration {
                 .rememberMe(remember -> remember.rememberMeParameter("remember-me"))
                 .logout(logout -> logout.logoutSuccessUrl("/login"));
         http.with(VaadinSecurityConfigurer.vaadin(), configurer -> {
-            configurer.loginView(LoginView.class).defaultSuccessUrl("/home", true);
+            configurer.loginView(LoginView.class).defaultSuccessUrl("/dashboard", true);
         });
         return http.build();
     }

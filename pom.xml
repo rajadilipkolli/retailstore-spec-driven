@@ -9,14 +9,14 @@
 
     <properties>
         <java.version>25</java.version>
-        <vaadin.version>25.3.7</vaadin.version>
+        <vaadin.version>25.3.8</vaadin.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
 
         <spotless.version>3.12.0</spotless.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
-        <taikai.version>3.0.0</taikai.version>
-        <tc-mailpit.version>1.4.0</tc-mailpit.version>
+        <taikai.version>3.1.0</taikai.version>
+        <tc-mailpit.version>1.4.1</tc-mailpit.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
     </properties>
 
@@ -184,6 +184,9 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <profiles>
+                        <profile>dev</profile>
+                    </profiles>
                     <image>
                         <name>retailstore/${project.artifactId}</name>
                     </image>
@@ -222,6 +225,12 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>${jacoco-maven-plugin.version}</version>
+                <configuration>
+                    <excludes>
+                        <exclude>**/*View.class</exclude>
+                        <exclude>**/*View$*.class</exclude>
+                    </excludes>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>

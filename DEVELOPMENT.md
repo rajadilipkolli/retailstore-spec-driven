@@ -11,10 +11,15 @@
 
 The app runs on port 8080 (configurable via `PORT` env var).
 
-For local development, activate the `dev` Spring profile and inject `APP_ADMIN_PASSWORD`
-at runtime. This creates the administrator with that password only if the account does
-not already exist. Later startups leave its credentials unchanged. Do not put the password
-in source or committed configuration.
+The Maven Spring Boot plugin activates the `dev` profile by default. The local administrator
+credentials are:
+
+- Email: `admin@retailstore.com`
+- Password: `Admin@1234`
+
+Override the local password by setting `APP_ADMIN_PASSWORD` before starting the app. This
+creates the administrator with that password only if the account does not already exist.
+Later startups leave its credentials unchanged.
 
 ## Docker
 

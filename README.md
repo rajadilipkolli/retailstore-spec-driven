@@ -65,6 +65,13 @@ npx playwright install --with-deps chromium
 
 Then start the application with `mvn spring-boot:run` and run the Playwright checks against `http://localhost:8080`.
 
+Local `dev` profile credentials:
+
+- Email: `admin@retailstore.com`
+- Password: `Admin@1234`
+
+Override the password with `APP_ADMIN_PASSWORD`.
+
 ## More
 
 - [`spec/README.md`](spec/README.md) — full spec structure and workflow
