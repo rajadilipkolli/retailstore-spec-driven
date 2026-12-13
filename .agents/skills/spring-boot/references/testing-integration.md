@@ -129,8 +129,8 @@ public class PostgresTestContainerConfig {
 
     @Bean
     @ServiceConnection                                   // wires spring.datasource.* — no manual props
-    PostgreSQLContainer<?> postgres() {
-        return new PostgreSQLContainer<>("postgres:18-alpine")   // pin the tag, never untagged/latest
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer("postgres:19-alpine")   // pin the tag, never untagged/latest
                 .withInitScript("shows.sql");
     }
 }
