@@ -60,12 +60,12 @@ public class SecurityConfiguration {
                                 "/alerts",
                                 "/alerts/**")
                         .permitAll()
-                        .requestMatchers("/home")
+                        .requestMatchers("/", "/dashboard", "/home")
                         .authenticated())
                 .rememberMe(remember -> remember.rememberMeParameter("remember-me"))
                 .logout(logout -> logout.logoutSuccessUrl("/login"));
         http.with(VaadinSecurityConfigurer.vaadin(), configurer -> {
-            configurer.loginView(LoginView.class).defaultSuccessUrl("/home", true);
+            configurer.loginView(LoginView.class).defaultSuccessUrl("/dashboard", true);
         });
         return http.build();
     }
