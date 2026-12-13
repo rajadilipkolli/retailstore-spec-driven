@@ -36,3 +36,18 @@ tasks:
     cmds:
       - task: stop
       - task: start
+
+  performance-test:
+    desc: Run the full 100-user, five-minute performance baseline
+    cmds:
+      - "{{.MVNW}} -Pperformance test"
+
+  performance-test-clean:
+    desc: Run the full performance baseline from a clean build
+    cmds:
+      - "{{.MVNW}} -Pperformance clean test"
+
+  performance-test-smoke:
+    desc: Run a short performance baseline smoke
+    cmds:
+      - "{{.MVNW}} -Pperformance test -Dperformance.users=10 -Dperformance.rampSeconds=2 -Dperformance.durationSeconds=10"

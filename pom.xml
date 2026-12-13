@@ -18,6 +18,8 @@
         <taikai.version>3.1.0</taikai.version>
         <tc-mailpit.version>1.4.1</tc-mailpit.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
+        <gatling.version>3.16.1</gatling.version>
+        <gatling-maven-plugin.version>4.22.4</gatling-maven-plugin.version>
     </properties>
 
     <parent>
@@ -158,6 +160,12 @@
             <groupId>ch.martinelli.oss</groupId>
             <artifactId>testcontainers-mailpit</artifactId>
             <version>${tc-mailpit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.gatling.highcharts</groupId>
+            <artifactId>gatling-charts-highcharts</artifactId>
+            <version>${gatling.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -333,4 +341,48 @@
             </snapshots>
         </pluginRepository>
     </pluginRepositories>
+
+    <profiles>
+        <profile>
+            <id>performance</id>
+            <properties>
+                <performance.enabled>true</performance.enabled>
+                <performance.users>200</performance.users>
+                <performance.rampSeconds>30</performance.rampSeconds>
+                <performance.durationSeconds>300</performance.durationSeconds>
+                <performance.p95Ms>2000</performance.p95Ms>
+                <performance.p99Ms>3000</performance.p99Ms>
+                <performance.runnerToken>performance-runner-local</performance.runnerToken>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <argLine>--add-opens java.base/java.lang=ALL-UNNAMED @{argLine}</argLine>
+                            <includes>
+                                <include>**/performance/**/*Test.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <performance.enabled>true</performance.enabled>
+                                <spring.profiles.active>performance</spring.profiles.active>
+                                <performance.users>${performance.users}</performance.users>
+                                <performance.rampSeconds>${performance.rampSeconds}</performance.rampSeconds>
+                                <performance.durationSeconds>${performance.durationSeconds}</performance.durationSeconds>
+                                <performance.p95Ms>${performance.p95Ms}</performance.p95Ms>
+                                <performance.p99Ms>${performance.p99Ms}</performance.p99Ms>
+                                <performance.runnerToken>${performance.runnerToken}</performance.runnerToken>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>io.gatling</groupId>
+                        <artifactId>gatling-maven-plugin</artifactId>
+                        <version>${gatling-maven-plugin.version}</version>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
