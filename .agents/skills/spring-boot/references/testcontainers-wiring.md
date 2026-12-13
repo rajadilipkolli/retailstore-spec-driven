@@ -27,7 +27,7 @@ Containers with a built-in factory (verified against the Boot 4.x reference):
 ```java
 @Container
 @ServiceConnection
-static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine");
+static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:19-alpine");
 ```
 
 For a `GenericContainer` (no specific container type), give the factory a name hint:

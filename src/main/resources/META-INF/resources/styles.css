@@ -98,6 +98,62 @@ html, body {
 	width: 100%;
 }
 
+.dashboard-layout {
+	width: 100%;
+	min-width: 0;
+}
+
+.dashboard-layout > vaadin-vertical-layout {
+	min-width: 0;
+}
+
+.inventory-dashboard-content {
+	min-width: 0;
+}
+
+.inventory-dashboard-content > div:first-of-type {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	gap: var(--vaadin-gap-m);
+	width: 100%;
+}
+
+.dashboard-metric {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vaadin-gap-xs);
+	padding: var(--vaadin-padding-m);
+	border: 1px solid var(--vaadin-border-color-secondary);
+	border-radius: var(--vaadin-radius-m);
+	background: var(--vaadin-background-container);
+	color: var(--vaadin-text-color);
+	text-decoration: none;
+}
+
+.dashboard-metric-value {
+	font-size: var(--aura-font-size-l);
+	font-weight: var(--aura-font-weight-semibold);
+}
+
+.inventory-dashboard-content > div:last-of-type {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+	gap: var(--vaadin-gap-l);
+	width: 100%;
+}
+
+.dashboard-section {
+	min-width: 0;
+	padding: var(--vaadin-padding-m);
+	border: 1px solid var(--vaadin-border-color-secondary);
+	border-radius: var(--vaadin-radius-m);
+	background: var(--vaadin-background-color);
+}
+
+.dashboard-section vaadin-grid {
+	width: 100%;
+}
+
 @media (max-width: 480px) {
 	.login-panel,
 	.auth-panel {
@@ -145,5 +201,15 @@ html, body {
 	.catalog-details {
 		max-width: 100%;
 		overflow-wrap: anywhere;
+	}
+}
+
+@media (max-width: 640px) {
+	.dashboard-layout {
+		flex-direction: column;
+	}
+
+	.dashboard-layout > vaadin-vertical-layout {
+		width: 100%;
 	}
 }

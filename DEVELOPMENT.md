@@ -3,7 +3,7 @@
 ## Build & Run Commands
 
 ```bash
-./mvnw                            # Run in dev mode (default goal: spring-boot:run)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev # Run with dev profile
 ./mvnw clean package              # Production build (JAR in target/)
 ./mvnw test                       # Run all tests
 ./mvnw test -Dtest=ClassName      # Run a single test class
@@ -11,10 +11,10 @@
 
 The app runs on port 8080 (configurable via `PORT` env var).
 
-For local development, activate the `dev` Spring profile and inject `APP_ADMIN_PASSWORD`
-at runtime. This creates the administrator with that password only if the account does
-not already exist. Later startups leave its credentials unchanged. Do not put the password
-in source or committed configuration.
+Run with the `dev` profile to create the local administrator account (`admin@retailstore.com`):
+`APP_ADMIN_PASSWORD=<strong-password> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
+The account is created only if it does not already exist; later startups leave its credentials
+unchanged. The app does not provide a default administrator password.
 
 ## Docker
 

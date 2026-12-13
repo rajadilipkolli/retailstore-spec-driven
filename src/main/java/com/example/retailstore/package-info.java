@@ -1,2 +1,4 @@
-@org.jspecify.annotations.NullMarked
+@NullMarked
 package com.example.retailstore;
+
+import org.jspecify.annotations.NullMarked;
