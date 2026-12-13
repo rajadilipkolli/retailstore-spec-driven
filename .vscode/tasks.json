@@ -4,12 +4,15 @@
         {
             "label": "prepare-debug-classpath",
             "type": "shell",
-            "command": "${workspaceFolder}\\mvnw.cmd",
+            "command": "./mvnw",
+            "windows": {
+                "command": "${workspaceFolder}\\mvnw.cmd"
+            },
             "args": [
                 "-q",
                 "dependency:copy-dependencies",
                 "-DincludeScope=runtime",
-                "-DoutputDirectory=${workspaceFolder}\\target\\debug-libs"
+                "-DoutputDirectory=${workspaceFolder}/target/debug-libs"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"

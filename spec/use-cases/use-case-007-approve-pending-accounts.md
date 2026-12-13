@@ -28,17 +28,25 @@ An ADMIN opens the pending-account approval page from the shared navigation.
 
 ## Main Flow
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5f6488332b1d829a31492033d66ae380bbe75b9b55c6a895d0dbdf8b795ef560 -->
+
 1. The ADMIN opens `/admin/account-approvals`.
 2. The system displays pending accounts with their email addresses and requested roles.
 3. The ADMIN optionally searches by email or requested role.
-4. The ADMIN selects one or more pending accounts.
-5. The ADMIN reviews or changes the roles for each selected account; the registered default is `WAREHOUSE_STAFF`.
-6. The ADMIN chooses **Approve** or **Deny**.
-7. The system validates every selected account independently, requires at least one role for approval, and persists each valid decision.
-8. For approved accounts, the system marks the account as onboarded, stores the selected roles, and retains the password hash created during registration.
-9. For rejected accounts, the system keeps the account persisted in an auditable rejected state and ensures it cannot authenticate.
-10. The system sends an approval or rejection email without including a password or password hash.
-11. The system shows per-account results and refreshes the pending-account list.
+4. The system displays the matching accounts.
+5. The ADMIN selects one or more pending accounts.
+6. The system enables the bulk decision actions.
+7. The ADMIN reviews or changes the roles for each selected account.
+8. The system displays the selected roles; the registered default is `WAREHOUSE_STAFF`.
+9. The ADMIN chooses **Approve** or **Deny**.
+10. The system completes the batch and displays each account's result in the updated view.
+
+As part of step 10, the system validates and processes each selected account independently.
+Approval requires at least one role, onboards the account with the selected roles, and retains the registered password hash.
+Denial persists the account as rejected for audit and prevents authentication.
+The system sends a decision email without including a password or password hash and refreshes the pending list.
 
 ## Alternative Flows
 
@@ -51,21 +59,21 @@ An ADMIN opens the pending-account approval page from the shared navigation.
 
 ### No accounts selected
 
-- **Branches from:** Main Flow step 4
+- **Branches from:** Main Flow step 5
 - **Condition:** The ADMIN has not selected at least one account.
 - **Flow:** The system keeps bulk actions disabled and explains that a selection is required.
 - **Outcome:** No account state changes.
 
 ### Approval has no role
 
-- **Branches from:** Main Flow step 7
+- **Branches from:** Main Flow step 10
 - **Condition:** An account selected for approval has no role.
 - **Flow:** The system rejects that account's approval with a role validation error while continuing independent processing of other valid selections.
 - **Outcome:** The invalid account remains pending.
 
 ### Account status changed concurrently
 
-- **Branches from:** Main Flow step 7
+- **Branches from:** Main Flow step 10
 - **Condition:** Another ADMIN approved or rejected a selected account before the current decision commits.
 - **Flow:** The system skips the stale account, preserves the earlier decision, refreshes the list, and reports that its status changed.
 - **Outcome:** The stale account is not overwritten; other valid selections may complete.
@@ -86,10 +94,12 @@ An ADMIN opens the pending-account approval page from the shared navigation.
 
 ### Rejected account submitted again
 
-- **Branches from:** Main Flow step 7
+- **Branches from:** Main Flow step 10
 - **Condition:** The selected account is already rejected.
 - **Flow:** The system treats the item as stale and reports that it is rejected rather than silently approving it.
 - **Outcome:** The rejected account remains auditable and cannot authenticate until a separate explicit recovery policy is added.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Postconditions
 
@@ -160,9 +170,15 @@ An ADMIN opens the pending-account approval page from the shared navigation.
 
 ## Visual Verification
 
-- [x] Approval route, pending list, search, multi-select, role editor, actions, result, and notification retry area verified at 1920×1080.
-- [x] Approval completed from the browser with result feedback and pending-list refresh.
-- [x] Desktop, tablet, and mobile layouts have no page-level horizontal overflow; the shared navigation becomes full-width when stacked.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fb08048a24dfebffc58c7bd3b17b1bd0d3fe811ce50f284c1b13f61d41453968 -->
+
+- Approval route, pending list, search, multi-select, role editor, actions, result, and notification retry area verified at 1920×1080.
+- Approval completed from the browser with result feedback and pending-list refresh.
+- Desktop, tablet, and mobile layouts have no page-level horizontal overflow; the shared navigation becomes full-width when stacked.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Navigation
 

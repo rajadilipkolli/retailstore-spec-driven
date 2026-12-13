@@ -126,7 +126,6 @@ public class UserAccount extends BaseEntity {
         this.roles = serializeRoles(roles);
         this.onboarded = onboarded;
         this.approvalStatus = onboarded ? AccountStatus.APPROVED : AccountStatus.PENDING;
-        this.notificationStatus = NotificationStatus.NOT_REQUIRED;
     }
 
     /** Approves a pending registration while preserving its password hash. */

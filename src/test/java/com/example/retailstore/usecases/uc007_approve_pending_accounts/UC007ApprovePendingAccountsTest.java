@@ -31,7 +31,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +45,8 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @Import(TestcontainersConfig.class)
@@ -97,16 +99,27 @@ class UC007ApprovePendingAccountsTest extends SpringBrowserlessTest {
         assertThat(approved.getRoles()).containsExactly("WAREHOUSE_STAFF");
         assertThat(passwordEncoder.matches("registered-password", approved.getPasswordHash()))
                 .isTrue();
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(mailpit.getHttpUrl() + "/api/v1/messages"))
-                .GET()
-                .build();
-        String messages = HttpClient.newHttpClient()
-                .send(request, HttpResponse.BodyHandlers.ofString())
-                .body();
-        assertThat(messages)
-                .contains("pending@example.com", "Your Retail Store account was approved")
-                .doesNotContain("registered-password", approved.getPasswordHash());
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            JsonNode messages = mailpitGet(client, "/api/v1/messages");
+            String messageId = messages.required("messages")
+                    .valueStream()
+                    .filter(message ->
+                            message.required("Subject").asString().equals("Your Retail Store account was approved"))
+                    .filter(message -> message.required("To")
+                            .valueStream()
+                            .anyMatch(address ->
+                                    address.required("Address").asString().equals(approved.getEmail())))
+                    .findFirst()
+                    .orElseThrow()
+                    .required("ID")
+                    .asString();
+            JsonNode message = mailpitGet(client, "/api/v1/message/" + messageId);
+            assertThat(message.required("Text").asString())
+                    .contains("Your Retail Store account is now approved.")
+                    .doesNotContain("registered-password", approved.getPasswordHash());
+            assertThat(message.required("HTML").asString())
+                    .doesNotContain("registered-password", approved.getPasswordHash());
+        }
         assertThat(descendants(find(AccountApprovalView.class).single())
                         .filter(Paragraph.class::isInstance)
                         .map(Paragraph.class::cast)
@@ -185,14 +198,14 @@ class UC007ApprovePendingAccountsTest extends SpringBrowserlessTest {
     @WithMockUser(roles = "ADMIN")
     void af4_emailFailurePersistsDecisionAndCanBeRetried() {
         Long accountId = register("email@example.com", "password", Set.of("WAREHOUSE_STAFF"));
-        AtomicBoolean fail = new AtomicBoolean(true);
+        AtomicInteger deliveryAttempts = new AtomicInteger();
         EmailSender sender = new EmailSender() {
             @Override
             public void sendPasswordReset(String recipient, String resetUrl) {}
 
             @Override
             public void sendAccountApproved(String recipient) {
-                if (fail.get()) {
+                if (deliveryAttempts.incrementAndGet() == 1) {
                     throw new IllegalStateException("Mail unavailable");
                 }
             }
@@ -214,10 +227,21 @@ class UC007ApprovePendingAccountsTest extends SpringBrowserlessTest {
                 .extracting(item -> item.accountId())
                 .containsExactly(accountId);
 
-        fail.set(false);
+        UserAccount account = accountRepository.findById(accountId).orElseThrow();
+        account.update(passwordEncoder.encode("updated-password"), account.getRoles(), account.isOnboarded());
+        accountRepository.saveAndFlush(account);
+        assertThat(service.failedNotifications())
+                .extracting(item -> item.accountId())
+                .containsExactly(accountId);
+
         assertThat(service.retryNotification(accountId)).isTrue();
         assertThat(accountRepository.findById(accountId).orElseThrow().getNotificationStatus())
                 .isEqualTo(NotificationStatus.SENT);
+
+        assertThatThrownBy(() -> service.retryNotification(accountId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Notification email was already sent.");
+        assertThat(deliveryAttempts).hasValue(2);
     }
 
     @Test
@@ -281,6 +305,16 @@ class UC007ApprovePendingAccountsTest extends SpringBrowserlessTest {
         assertThat(accountService.loadUserByUsername("approved@example.com").getAuthorities())
                 .extracting(Object::toString)
                 .contains("ROLE_USER", "ROLE_INVENTORY_MANAGER");
+    }
+
+    private JsonNode mailpitGet(HttpClient client, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(mailpit.getHttpUrl() + path))
+                .GET()
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as("GET %s", path).isEqualTo(200);
+        return JsonMapper.shared().readTree(response.body());
     }
 
     private Long register(String email, String password, Set<String> roles) {

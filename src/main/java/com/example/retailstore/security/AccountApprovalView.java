@@ -1,6 +1,7 @@
 package com.example.retailstore.security;
 
 import com.example.retailstore.security.AccountApprovalService.AccountDecision;
+import com.example.retailstore.security.AccountApprovalService.AlreadySentException;
 import com.example.retailstore.security.AccountApprovalService.DecisionAction;
 import com.example.retailstore.security.AccountApprovalService.DecisionResult;
 import com.example.retailstore.security.AccountApprovalService.FailedNotification;
@@ -89,10 +90,11 @@ public class AccountApprovalView extends VerticalLayout {
         MultiSelectComboBox<String> roles = new MultiSelectComboBox<>(
                 "Roles",
                 AccountApprovalService.ASSIGNABLE_ROLES.stream().sorted().toList());
-        roles.setValue(account.roles());
+        Set<String> selection = assignedRoles.getOrDefault(account.accountId(), account.roles());
+        roles.setValue(selection);
         roles.setWidthFull();
         roles.addValueChangeListener(event -> assignedRoles.put(account.accountId(), event.getValue()));
-        assignedRoles.put(account.accountId(), account.roles());
+        assignedRoles.put(account.accountId(), selection);
         return roles;
     }
 
@@ -149,14 +151,22 @@ public class AccountApprovalView extends VerticalLayout {
     }
 
     private void retryNotification(FailedNotification notification) {
-        boolean sent = approvalService.retryNotification(notification.accountId());
+        boolean sent;
+        String message;
+        try {
+            sent = approvalService.retryNotification(notification.accountId());
+            message = sent ? "Notification email sent." : "Notification email still failed.";
+        } catch (AlreadySentException exception) {
+            sent = true;
+            message = "Notification email was already sent.";
+        }
         showResults(List.of(new DecisionResult(
                 notification.accountId(),
                 notification.email(),
                 sent
                         ? AccountApprovalService.DecisionOutcome.NOTIFICATION_SENT
                         : AccountApprovalService.DecisionOutcome.NOTIFICATION_FAILED,
-                sent ? "Notification email sent." : "Notification email still failed.",
+                message,
                 sent)));
         refresh();
     }

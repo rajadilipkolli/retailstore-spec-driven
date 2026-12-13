@@ -119,6 +119,9 @@ public class AccountApprovalService {
     public boolean retryNotification(Long accountId) {
         DecidedAccount decided = Objects.requireNonNull(decisionTransaction.execute(status -> {
             UserAccount account = accountRepository.findById(accountId).orElseThrow();
+            if (account.getNotificationStatus() == NotificationStatus.SENT) {
+                throw new AlreadySentException();
+            }
             if (account.getNotificationStatus() != NotificationStatus.FAILED) {
                 throw new IllegalArgumentException("No failed notification exists for this account.");
             }
@@ -190,6 +193,12 @@ public class AccountApprovalService {
         static DecisionResult stale(Long accountId) {
             return new DecisionResult(
                     accountId, "", DecisionOutcome.STALE, "The account status changed. The list will refresh.", false);
+        }
+    }
+
+    static final class AlreadySentException extends IllegalArgumentException {
+        AlreadySentException() {
+            super("Notification email was already sent.");
         }
     }
 
