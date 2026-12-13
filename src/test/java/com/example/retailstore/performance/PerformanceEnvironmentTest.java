@@ -13,10 +13,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -130,21 +132,62 @@ class PerformanceEnvironmentTest {
     void playwrightVaadinSmokePasses() throws Exception {
         seeder.seed();
         Path reportRoot = Path.of("target", "performance-reports");
-        Path log = reportRoot.resolve("playwright").resolve("process.log");
-        Objects.requireNonNull(log.getParent()).toFile().mkdirs();
-        Process process = new ProcessBuilder(
-                        "node",
-                        "src/test/javascript/performance/vaadin-smoke.mjs",
-                        "http://localhost:" + port,
-                        reportRoot.toString())
-                .redirectErrorStream(true)
-                .redirectOutput(log.toFile())
-                .start();
+        Path browserReport = reportRoot.resolve("playwright");
+        Path summary = browserReport.resolve("summary.json");
+        Path trace = browserReport.resolve("trace.zip");
+        Files.createDirectories(browserReport);
+        Files.deleteIfExists(summary);
+        Files.deleteIfExists(trace);
 
-        assertThat(process.waitFor(120, TimeUnit.SECONDS)).isTrue();
+        Process process;
+        boolean completed = false;
+        boolean browserPassed;
+        String failure = "Browser process did not start.";
+        try {
+            process = new ProcessBuilder(
+                            "node",
+                            "src/test/javascript/performance/vaadin-smoke.mjs",
+                            "http://localhost:" + port,
+                            reportRoot.toString())
+                    .redirectErrorStream(true)
+                    .redirectOutput(browserReport.resolve("process.log").toFile())
+                    .start();
+
+            failure = "Browser process was interrupted.";
+            try {
+                completed = process.waitFor(120, TimeUnit.SECONDS);
+                if (!completed) {
+                    failure = "Browser process timed out.";
+                } else if (process.exitValue() != 0) {
+                    failure = "Browser process exited with code " + process.exitValue() + ".";
+                } else if (!Files.exists(trace)) {
+                    failure = "Browser trace is missing.";
+                } else {
+                    failure = "";
+                }
+            } finally {
+                if (!completed) {
+                    terminateBrowserTree(process);
+                }
+            }
+        } finally {
+            browserPassed = PerformanceReportWriter.addPlaywrightResult(summary, failure);
+        }
+
+        assertThat(completed).as("Browser process completed before timeout").isTrue();
         assertThat(process.exitValue()).isZero();
-        PerformanceReportWriter.addPlaywrightResult(
-                reportRoot.resolve("playwright").resolve("summary.json"));
-        assertThat(reportRoot.resolve("playwright").resolve("trace.zip")).exists();
+        assertThat(browserPassed).as("Browser smoke passed; see %s", summary).isTrue();
+        assertThat(trace).exists();
+    }
+
+    private static void terminateBrowserTree(Process process) {
+        List<ProcessHandle> descendants = process.descendants().toList();
+        descendants.forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+        // Wait for all owned processes even when the original wait was interrupted.
+        CompletableFuture<?>[] exits = Stream.concat(
+                        descendants.stream().map(ProcessHandle::onExit), Stream.of(process.onExit()))
+                .toArray(CompletableFuture<?>[]::new);
+        CompletableFuture.allOf(exits).orTimeout(10, TimeUnit.SECONDS).join();
     }
 }

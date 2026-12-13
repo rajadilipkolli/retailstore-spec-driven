@@ -1,6 +1,5 @@
 package com.example.retailstore.performance;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -58,11 +57,31 @@ final class PerformanceReportWriter {
     }
 
     /** Adds the Playwright browser-smoke result to the consolidated report. */
-    static void addPlaywrightResult(Path playwrightSummary) throws IOException {
+    static boolean addPlaywrightResult(Path playwrightSummary, String failure) throws IOException {
         Path summaryPath = Path.of("target", "performance-reports", "summary.json");
         ObjectMapper mapper = new ObjectMapper();
         ObjectNode summary = (ObjectNode) mapper.readTree(summaryPath.toFile());
-        JsonNode playwright = mapper.readTree(playwrightSummary.toFile());
+        ObjectNode playwright = mapper.createObjectNode();
+        if (Files.exists(playwrightSummary)) {
+            // A terminated process may have been interrupted while writing its summary.
+            try {
+                if (mapper.readTree(playwrightSummary.toFile()) instanceof ObjectNode browserSummary) {
+                    playwright = browserSummary;
+                }
+            } catch (IOException exception) {
+                playwright.put("error", "Browser summary could not be read.");
+            }
+        }
+        if (!failure.isEmpty()) {
+            playwright.put("passed", false);
+            playwright.put("processError", failure);
+        }
+        if (!playwright.has("passed")) {
+            playwright.put("passed", false);
+            if (!playwright.has("error")) {
+                playwright.put("error", "Browser summary is missing or incomplete.");
+            }
+        }
         summary.set("playwright", playwright);
         summary.put(
                 "passed",
@@ -71,6 +90,7 @@ final class PerformanceReportWriter {
         writeSummaryHtml(
                 Objects.requireNonNull(summaryPath.getParent()),
                 summary.path("passed").asBoolean());
+        return playwright.path("passed").asBoolean();
     }
 
     private static ObjectNode gatlingMetrics(ObjectMapper mapper, Path index) throws IOException {

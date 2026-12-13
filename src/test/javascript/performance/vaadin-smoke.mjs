@@ -28,11 +28,8 @@ await context.tracing.start({ screenshots: true, snapshots: true, sources: true 
 
 try {
   await visit("/login", "login");
-  const registerLink = page.getByRole("link", { name: "Create an account" });
-  await registerLink.waitFor();
-
   await page.getByRole("textbox", { name: "Email" }).fill("perf-admin@example.test");
-  await page.getByRole("textbox", { name: "Password" }).fill("Performance123!");
+  await page.getByLabel("Password", { exact: true }).fill("Performance123!");
   await page.locator("form").evaluate((form) => form.requestSubmit());
   await page.waitForURL((url) => url.pathname === "/dashboard");
   await assertHealthy("dashboard");
@@ -96,7 +93,7 @@ try {
 }
 
 async function visit(path, name) {
-  await page.goto(new URL(path, baseUrl).toString(), { waitUntil: "networkidle" });
+  await page.goto(new URL(path, baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await assertHealthy(name);
   await page.screenshot({
     path: join(reportDirectory, `${name}.png`),
@@ -106,7 +103,40 @@ async function visit(path, name) {
 }
 
 async function assertHealthy(name) {
-  await page.waitForTimeout(300);
+  const role = (type, label) => page.getByRole(type, { name: label, exact: true });
+  const approval = [
+    "Pending Accounts",
+    role("textbox", "Search email or requested role"),
+    role("button", "Approve selected"),
+    role("button", "Deny selected"),
+    page.getByLabel("Sort by Requested roles", { exact: true }),
+  ];
+  const readiness = {
+    login: [
+      "Log in",
+      role("textbox", "Email"),
+      page.getByLabel("Password", { exact: true }),
+      role("button", "Log in"),
+      role("link", "Create an account"),
+    ],
+    dashboard: ["Inventory Dashboard", page.getByRole("link", { name: /^Total products/ })],
+    products: ["Product Catalog", page.locator("vaadin-grid")],
+    suppliers: ["Suppliers", role("textbox", "Search suppliers")],
+    alerts: ["Low-Stock Alerts", role("link", "Alert history")],
+    "account-approvals": approval,
+    "account-approvals-mobile": approval,
+    stock: ["Stock Tracking", role("textbox", "Search SKU or product name")],
+    "stock-adjustment-form": [
+      "Adjust stock",
+      page.getByLabel("Quantity", { exact: true }),
+      role("button", "Submit adjustment"),
+    ],
+  };
+  const [heading, ...controls] = readiness[name];
+  await role("heading", heading).waitFor({ state: "visible" });
+  for (const control of controls) {
+    await control.waitFor({ state: "visible" });
+  }
   const bodyText = await page.locator("body").innerText();
   if (
     bodyText.includes("Connection lost") ||

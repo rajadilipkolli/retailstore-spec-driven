@@ -244,7 +244,7 @@ Expected commands:
 
 ```bash
 task performance-test
-./mvnw -Pperformance verify -DskipTests
+./mvnw -Pperformance test
 ```
 
 The task must:

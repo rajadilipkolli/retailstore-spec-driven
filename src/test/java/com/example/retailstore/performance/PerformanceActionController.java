@@ -36,6 +36,7 @@ class PerformanceActionController {
     private final AtomicLong sequence = new AtomicLong();
     private final String runnerToken;
     private final AccountService accountService;
+    private final PerformanceMailAudit mailAudit;
     private final AccountApprovalService approvalService;
     private final ProductService productService;
     private final StockService stockService;
@@ -45,6 +46,7 @@ class PerformanceActionController {
     PerformanceActionController(
             @Value("${performance.runner-token}") String runnerToken,
             AccountService accountService,
+            PerformanceMailAudit mailAudit,
             AccountApprovalService approvalService,
             ProductService productService,
             StockService stockService,
@@ -52,6 +54,7 @@ class PerformanceActionController {
             LowStockAlertService alertService) {
         this.runnerToken = runnerToken;
         this.accountService = accountService;
+        this.mailAudit = mailAudit;
         this.approvalService = approvalService;
         this.productService = productService;
         this.stockService = stockService;
@@ -70,7 +73,7 @@ class PerformanceActionController {
     @PostMapping("/forgot-password")
     Map<String, Object> forgotPassword(@RequestHeader("X-Performance-Token") String token) {
         authorizeRunner(token);
-        return Map.of("message", accountService.requestPasswordReset("perf-user@example.test"));
+        return mailAudit.auditPasswordReset(() -> accountService.requestPasswordReset("perf-user@example.test"));
     }
 
     @PostMapping("/catalog")
@@ -144,7 +147,10 @@ class PerformanceActionController {
         var result = approvalService
                 .decide(DecisionAction.APPROVE, List.of(new AccountDecision(pending.accountId(), Set.of("USER"))))
                 .getFirst();
-        return Map.of("email", email, "outcome", result.outcome().name());
+        return Map.of(
+                "email", email,
+                "outcome", result.outcome().name(),
+                "notificationSent", result.notificationSent());
     }
 
     private void authorizeRunner(String token) {
