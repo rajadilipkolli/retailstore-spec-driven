@@ -47,11 +47,11 @@ only through an explicit Maven profile or Taskfile command.
 
 | Parameter | Default |
 |---|---:|
-| Concurrent virtual users | 100 |
+| Concurrent virtual users | 200 |
 | Ramp-up | 30 seconds |
 | Steady-state duration | 5 minutes |
-| Maximum p95 response time | 3,000 ms |
-| Maximum p99 response time | 5,000 ms |
+| Maximum p95 response time | 2,000 ms |
+| Maximum p99 response time | 3,000 ms |
 | Allowed failed assertions | 0 |
 | Allowed HTTP 5xx responses | 0 |
 

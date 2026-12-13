@@ -347,11 +347,11 @@
             <id>performance</id>
             <properties>
                 <performance.enabled>true</performance.enabled>
-                <performance.users>100</performance.users>
+                <performance.users>200</performance.users>
                 <performance.rampSeconds>30</performance.rampSeconds>
                 <performance.durationSeconds>300</performance.durationSeconds>
-                <performance.p95Ms>3000</performance.p95Ms>
-                <performance.p99Ms>5000</performance.p99Ms>
+                <performance.p95Ms>2000</performance.p95Ms>
+                <performance.p99Ms>3000</performance.p99Ms>
                 <performance.runnerToken>performance-runner-local</performance.runnerToken>
             </properties>
             <build>
