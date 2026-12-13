@@ -16,12 +16,13 @@ import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 /** Refreshes this instance's dashboards when any instance commits inventory changes. */
 @Component
 class InventoryDashboardNotifications implements SmartLifecycle {
 
-    private static final Logger log = LoggerFactory.getLogger(InventoryDashboardNotifications.class);
+    private static final Logger LOG = LoggerFactory.getLogger(InventoryDashboardNotifications.class);
 
     private final JdbcConnectionDetails connectionDetails;
     private final InventoryDashboardService dashboardService;
@@ -47,7 +48,7 @@ class InventoryDashboardNotifications implements SmartLifecycle {
             listenerThread = Thread.ofVirtual()
                     .name("inventory-dashboard-notifications")
                     .uncaughtExceptionHandler(
-                            (thread, failure) -> log.error("Dashboard notification listener failed.", failure))
+                            (thread, failure) -> LOG.error("Dashboard notification listener failed.", failure))
                     .start(this::listen);
         }
     }
@@ -74,7 +75,7 @@ class InventoryDashboardNotifications implements SmartLifecycle {
                     }
                 } catch (SQLException failure) {
                     if (running.get()) {
-                        log.warn(
+                        LOG.warn(
                                 "Dashboard notification connection lost; reconnecting and reloading current state.",
                                 failure);
                     }
@@ -113,8 +114,8 @@ class InventoryDashboardNotifications implements SmartLifecycle {
     private void refreshDashboards() {
         try {
             dashboardService.refreshDashboards();
-        } catch (DataAccessException failure) {
-            log.warn("Dashboard snapshot reload failed; retrying on the next notification or recovery poll.", failure);
+        } catch (DataAccessException | CannotCreateTransactionException failure) {
+            LOG.warn("Dashboard snapshot reload failed; retrying on the next notification or recovery poll.", failure);
         }
     }
 
@@ -126,11 +127,11 @@ class InventoryDashboardNotifications implements SmartLifecycle {
             thread.interrupt();
             try {
                 if (!thread.join(Duration.ofSeconds(10))) {
-                    log.error("Dashboard notification listener did not stop within ten seconds.");
+                    LOG.error("Dashboard notification listener did not stop within ten seconds.");
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
-                log.warn("Interrupted while stopping the dashboard notification listener.", interrupted);
+                LOG.warn("Interrupted while stopping the dashboard notification listener.", interrupted);
             }
         }
     }

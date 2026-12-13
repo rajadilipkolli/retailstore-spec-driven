@@ -90,8 +90,8 @@ class PerformanceActionController {
         authorizeRunner(token);
         List<Product> products = productService.listAll().stream()
                 .filter(product -> stockService
-                        .findByProductId(Objects.requireNonNull(product.getId()))
-                        .getQuantityOnHand()
+                                .findByProductId(Objects.requireNonNull(product.getId()))
+                                .getQuantityOnHand()
                         > product.getReorderLevel())
                 .toList();
         Product product = products.get((int) (sequence.incrementAndGet() % products.size()));
@@ -111,8 +111,10 @@ class PerformanceActionController {
         List<Supplier> suppliers = supplierService.listAll();
         Supplier supplier = suppliers.get((int) (sequence.incrementAndGet() % suppliers.size()));
         return Map.of(
-                "count", suppliers.size(),
-                "supplierId", Objects.requireNonNull(supplier.getId()),
+                "count",
+                suppliers.size(),
+                "supplierId",
+                Objects.requireNonNull(supplier.getId()),
                 "productOffers",
                 supplierService
                         .productsForSupplier(Objects.requireNonNull(supplier.getId()))

@@ -2,11 +2,13 @@ package com.example.retailstore.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import liquibase.Contexts;
@@ -18,6 +20,7 @@ import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -90,6 +93,27 @@ class InventoryDashboardNotificationsTest {
             instance.awaitRefresh();
 
             instance.awaitRefresh();
+        }
+    }
+
+    @Test
+    void recoveryPollingRetriesAfterTransactionStartupFailure() throws InterruptedException {
+        var recovered = new CountDownLatch(1);
+        var service = mock(InventoryDashboardService.class);
+        doThrow(new CannotCreateTransactionException("Database connection unavailable"))
+                .doAnswer(invocation -> {
+                    recovered.countDown();
+                    return null;
+                })
+                .when(service)
+                .refreshDashboards();
+        var listener = new InventoryDashboardNotifications(connectionDetails(), service, 1000);
+        listener.start();
+        try {
+            assertThat(recovered.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(listener.isRunning()).isTrue();
+        } finally {
+            listener.stop();
         }
     }
 
