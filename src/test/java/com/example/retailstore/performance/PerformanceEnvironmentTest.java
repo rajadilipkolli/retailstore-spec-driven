@@ -138,12 +138,13 @@ class PerformanceEnvironmentTest {
         Files.createDirectories(browserReport);
         Files.deleteIfExists(summary);
         Files.deleteIfExists(trace);
-
         Process process;
         boolean completed = false;
         boolean browserPassed;
-        String failure = "Browser process did not start.";
+        String failure = "Playwright dependency setup failed; see playwright/install.log if available.";
         try {
+            ensurePlaywrightDependency(browserReport.resolve("install.log"));
+            failure = "Browser process did not start.";
             process = new ProcessBuilder(
                             "node",
                             "src/test/javascript/performance/vaadin-smoke.mjs",
@@ -178,6 +179,27 @@ class PerformanceEnvironmentTest {
         assertThat(process.exitValue()).isZero();
         assertThat(browserPassed).as("Browser smoke passed; see %s", summary).isTrue();
         assertThat(trace).exists();
+    }
+
+    private static void ensurePlaywrightDependency(Path installLog) throws Exception {
+        if (Files.isRegularFile(Path.of("node_modules", "playwright", "package.json"))) {
+            return;
+        }
+        ProcessBuilder builder = new ProcessBuilder(npmExecutable(), "ci", "--include=dev")
+                .redirectErrorStream(true)
+                .redirectOutput(installLog.toFile());
+        Process install = builder.start();
+        if (!install.waitFor(180, TimeUnit.SECONDS)) {
+            install.destroyForcibly();
+            throw new IllegalStateException("npm ci timed out while restoring Playwright; see " + installLog);
+        }
+        assertThat(install.exitValue())
+                .as("npm ci restored Playwright dependency; see %s", installLog)
+                .isZero();
+    }
+
+    private static String npmExecutable() {
+        return System.getProperty("os.name").toLowerCase().contains("windows") ? "npm.cmd" : "npm";
     }
 
     private static void terminateBrowserTree(Process process) {
