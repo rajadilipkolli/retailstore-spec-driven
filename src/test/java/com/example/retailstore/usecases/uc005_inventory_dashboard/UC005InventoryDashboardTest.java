@@ -154,6 +154,40 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void br04_registeringDashboardOnlySendsInitialSnapshotToThatDashboard() {
+        UI first = mock(UI.class);
+        UI second = mock(UI.class);
+        when(first.isAttached()).thenReturn(true);
+        when(second.isAttached()).thenReturn(true);
+        doAnswer(invocation -> {
+                    invocation.<Command>getArgument(0).execute();
+                    return null;
+                })
+                .when(first)
+                .access(any(Command.class));
+        doAnswer(invocation -> {
+                    invocation.<Command>getArgument(0).execute();
+                    return null;
+                })
+                .when(second)
+                .access(any(Command.class));
+        List<InventoryDashboardService.Snapshot> firstSnapshots = new ArrayList<>();
+        List<InventoryDashboardService.Snapshot> secondSnapshots = new ArrayList<>();
+
+        dashboardService.registerDashboard(first, firstSnapshots::add);
+        try {
+            dashboardService.registerDashboard(second, secondSnapshots::add);
+
+            assertThat(firstSnapshots).hasSize(1);
+            assertThat(secondSnapshots).hasSize(1);
+        } finally {
+            dashboardService.unregisterDashboard(first);
+            dashboardService.unregisterDashboard(second);
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() {
         Product product = createProduct("SKU-508", "Hand Saw", "Tools", "6.00", 8, 2);
         List<UI> dashboards = List.of(mock(UI.class), mock(UI.class), mock(UI.class));

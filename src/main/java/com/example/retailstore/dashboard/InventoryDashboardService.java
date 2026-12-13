@@ -123,7 +123,7 @@ public class InventoryDashboardService {
         synchronized (refreshPipeline) {
             DashboardRefresher dashboardRefresher = new DashboardRefresher(refresh);
             dashboardRefreshers.put(ui, dashboardRefresher);
-            captureAndDeliverSnapshot();
+            captureAndDeliverSnapshot(ui, dashboardRefresher);
         }
     }
 
@@ -152,21 +152,29 @@ public class InventoryDashboardService {
         }
     }
 
+    private void captureAndDeliverSnapshot(UI ui, DashboardRefresher refresh) {
+        Snapshot snapshot = snapshot();
+        long sequence = ++snapshotSequence;
+        deliverSnapshot(ui, refresh, sequence, snapshot);
+    }
+
     private void captureAndDeliverSnapshot() {
         if (dashboardRefreshers.isEmpty()) return;
         Snapshot snapshot = snapshot();
         long sequence = ++snapshotSequence;
-        dashboardRefreshers.forEach((ui, refresh) -> {
-            try {
-                ui.access(() -> {
-                    if (ui.isAttached() && dashboardRefreshers.get(ui) == refresh) {
-                        refresh.deliver(sequence, snapshot);
-                    }
-                });
-            } catch (UIDetachedException ignored) {
-                dashboardRefreshers.remove(ui, refresh);
-            }
-        });
+        dashboardRefreshers.forEach((ui, refresh) -> deliverSnapshot(ui, refresh, sequence, snapshot));
+    }
+
+    private void deliverSnapshot(UI ui, DashboardRefresher refresh, long sequence, Snapshot snapshot) {
+        try {
+            ui.access(() -> {
+                if (ui.isAttached() && dashboardRefreshers.get(ui) == refresh) {
+                    refresh.deliver(sequence, snapshot);
+                }
+            });
+        } catch (UIDetachedException ignored) {
+            dashboardRefreshers.remove(ui, refresh);
+        }
     }
 
     private static final class DashboardRefresher {

@@ -159,6 +159,10 @@ public class AccountApprovalView extends VerticalLayout {
         } catch (AlreadySentException exception) {
             sent = true;
             message = "Notification email was already sent.";
+        } catch (IllegalArgumentException | java.util.NoSuchElementException exception) {
+            showResults(List.of(DecisionResult.stale(notification.accountId())));
+            refresh();
+            return;
         }
         showResults(List.of(new DecisionResult(
                 notification.accountId(),
