@@ -38,6 +38,141 @@ jobs:
     - name: Build with Maven
       run: mvn -B package --file pom.xml
 
+    - name: Set up Node.js for performance smoke
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/setup-node@v6
+      with:
+        node-version: '26'
+        cache: npm
+
+    - name: Install Playwright Chromium
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      run: |
+        npm ci
+        npx playwright install --with-deps chromium
+
+    - name: Restore previous performance baseline
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache/restore@v4
+      with:
+        path: .performance-baseline
+        key: performance-baseline-main-${{ github.sha }}
+        restore-keys: |
+          performance-baseline-main-
+
+    - name: Run performance baseline
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      run: mvn -B -Pperformance test --file pom.xml
+
+    - name: Publish performance comparison
+      if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      shell: bash
+      run: |
+        python - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+
+        current_path = Path("target/performance-reports/summary.json")
+        previous_path = Path(".performance-baseline/summary.json")
+        summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+
+        def metric(data, key):
+            return data.get("gatling", {}).get("global", {}).get(key)
+
+        def display(data):
+            global_metrics = data.get("gatling", {}).get("global", {})
+            browser = data.get("playwright", {})
+            return {
+                "requests": global_metrics.get("total"),
+                "p95": global_metrics.get("p95Ms"),
+                "p99": global_metrics.get("p99Ms"),
+                "max": global_metrics.get("maxMs"),
+                "rps": global_metrics.get("requestsPerSecond"),
+                "ko": global_metrics.get("ko"),
+                "console_errors": browser.get("consoleErrors"),
+                "page_errors": browser.get("pageErrors"),
+            }
+
+        def delta(current, previous, lower_is_better=True):
+            if current is None or previous in (None, 0):
+                return "—"
+            change = ((current - previous) / previous) * 100
+            improved = change <= 0 if lower_is_better else change >= 0
+            marker = "✅" if improved else "⚠️"
+            return f"{marker} {change:+.2f}%"
+
+        with summary_path.open("a", encoding="utf-8") as summary:
+            summary.write("## Performance baseline\n\n")
+            if not current_path.exists():
+                summary.write("❌ No performance report was produced. Inspect the job log and uploaded artifacts.\n")
+                raise SystemExit(0)
+
+            current = json.loads(current_path.read_text(encoding="utf-8"))
+            current_values = display(current)
+            previous = json.loads(previous_path.read_text(encoding="utf-8")) if previous_path.exists() else None
+            previous_values = display(previous) if previous else {}
+
+            summary.write(f"**Result:** {'✅ PASS' if current.get('passed') else '❌ FAIL'}  \n")
+            summary.write(
+                f"**Load:** {current.get('users')} users, "
+                f"{current.get('rampSeconds')}s ramp, {current.get('durationSeconds')}s steady state  \n"
+            )
+            if current.get("environment", {}).get("gitRevision"):
+                summary.write(f"**Revision:** `{current['environment']['gitRevision']}`  \n\n")
+
+            summary.write("| Metric | Current | Previous | Change |\n")
+            summary.write("|---|---:|---:|---:|\n")
+            rows = [
+                ("Requests", "requests", False),
+                ("Throughput (req/s)", "rps", False),
+                ("Failures", "ko", True),
+                ("p95 (ms)", "p95", True),
+                ("p99 (ms)", "p99", True),
+                ("Max (ms)", "max", True),
+            ]
+            for label, key, lower_is_better in rows:
+                value = current_values.get(key)
+                old = previous_values.get(key)
+                if key == "requests":
+                    lower_is_better = False
+                summary.write(
+                    f"| {label} | {value if value is not None else '—'} | "
+                    f"{old if old is not None else '—'} | "
+                    f"{delta(value, old, lower_is_better)} |\n"
+                )
+
+            summary.write("\n")
+            summary.write(
+                f"- Playwright console errors: {current_values.get('console_errors')}  \n"
+                f"- Playwright page errors: {current_values.get('page_errors')}  \n"
+                f"- Baseline comparison: {'available' if previous else 'first recorded run'}  \n"
+            )
+        PY
+
+    - name: Prepare updated performance baseline
+      if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      shell: bash
+      run: |
+        mkdir -p .performance-baseline
+        cp target/performance-reports/summary.json .performance-baseline/summary.json
+
+    - name: Save performance baseline
+      if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v4
+      with:
+        path: .performance-baseline
+        key: performance-baseline-main-${{ github.sha }}
+
+    - name: Upload performance reports
+      if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/upload-artifact@v4
+      with:
+        name: performance-reports-${{ github.sha }}
+        path: target/performance-reports/
+        if-no-files-found: warn
+        retention-days: 30
+
     # Optional: Uploads the full dependency graph to GitHub to improve the quality of Dependabot alerts this repository can receive
     - name: Submit Dependency Snapshot
       uses: advanced-security/maven-dependency-submission-action@v6.0.1

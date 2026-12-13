@@ -51,6 +51,8 @@ public class SecurityConfiguration {
                                 "/register",
                                 "/forgot-password",
                                 "/reset-password",
+                                "/actuator/health",
+                                "/actuator/health/**",
                                 "/styles.css",
                                 "/products",
                                 "/products/**",
@@ -61,7 +63,7 @@ public class SecurityConfiguration {
                                 "/alerts",
                                 "/alerts/**")
                         .permitAll()
-                        .requestMatchers("/dashboard", "/home")
+                        .requestMatchers("/dashboard", "/home", "/performance/actions/**")
                         .authenticated())
                 .rememberMe(remember -> remember.rememberMeParameter("remember-me"))
                 .logout(logout -> logout.logoutSuccessUrl("/login"));
