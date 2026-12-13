@@ -29,6 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -71,6 +72,9 @@ class PerformanceEnvironmentTest {
     @Autowired
     private MockMvcTester mockMvcTester;
 
+    @Autowired
+    private JdbcClient jdbcClient;
+
     @Test
     @Order(1)
     @WithMockUser(roles = "ADMIN")
@@ -79,6 +83,9 @@ class PerformanceEnvironmentTest {
         PerformanceDataSeeder.SeedSummary repeated = seeder.seed();
 
         mockMvcTester.get().uri("/actuator/health").assertThat().hasStatusOk();
+        assertThat(jdbcClient.sql("SHOW max_connections").query(Integer.class).single())
+                .as("PostgreSQL capacity for two 60-connection pools and dedicated notification listeners")
+                .isEqualTo(200);
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(mailpit.getHttpUrl()))
                 .GET()

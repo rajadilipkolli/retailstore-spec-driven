@@ -24,14 +24,12 @@ import java.util.Objects;
 @PermitAll
 public class InventoryDashboardView extends VerticalLayout {
 
-    private final InventoryDashboardService dashboardService;
     private final Div metrics = new Div();
     private final Grid<RecentStockChange> recentChangesGrid = new Grid<>(RecentStockChange.class, false);
     private final Grid<InventoryItem> mostValuableGrid = new Grid<>(InventoryItem.class, false);
 
     /** Loads current dashboard data and subscribes the view to committed stock changes. */
     public InventoryDashboardView(InventoryDashboardService dashboardService) {
-        this.dashboardService = dashboardService;
         addClassName("inventory-dashboard");
         setSpacing(true);
         setPadding(true);
