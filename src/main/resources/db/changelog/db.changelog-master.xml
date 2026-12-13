@@ -7,4 +7,5 @@
     <include file="db/changelog/002-stock-tracking.xml"/>
     <include file="db/changelog/003-suppliers.xml"/>
     <include file="db/changelog/004-low-stock-alerts.xml"/>
+    <include file="db/changelog/005-account-approvals.xml"/>
 </databaseChangeLog>

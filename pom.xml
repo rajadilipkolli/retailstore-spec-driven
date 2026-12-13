@@ -54,6 +54,10 @@
         </dependency>
         <dependency>
             <groupId>com.vaadin</groupId>
+            <artifactId>flow-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.vaadin</groupId>
             <artifactId>vaadin-dev</artifactId>
             <optional>true</optional>
         </dependency>
@@ -164,7 +168,7 @@
             <plugin>
                 <groupId>am.ik.maven</groupId>
                 <artifactId>nullability-maven-plugin</artifactId>
-                <version>0.5.0</version>
+                <version>0.5.5</version>
                 <extensions>true</extensions>
                 <configuration>
                     <checking>tests</checking>
@@ -184,9 +188,6 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <systemPropertyVariables>
-                        <spring.profiles.default>dev</spring.profiles.default>
-                    </systemPropertyVariables>
                     <image>
                         <name>retailstore/${project.artifactId}</name>
                     </image>

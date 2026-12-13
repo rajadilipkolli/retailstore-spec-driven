@@ -4,6 +4,8 @@ import com.example.retailstore.shared.persistence.BaseEntity;
 import io.hypersistence.utils.hibernate.id.Tsid;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.Arrays;
@@ -31,6 +33,14 @@ public class UserAccount extends BaseEntity {
     @Column(name = "onboarded", nullable = false)
     private boolean onboarded;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "approval_status", nullable = false, length = 20)
+    private AccountStatus approvalStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "notification_status", nullable = false, length = 20)
+    private NotificationStatus notificationStatus;
+
     /**
      * Creates an empty entity for JPA.
      */
@@ -49,6 +59,13 @@ public class UserAccount extends BaseEntity {
         this.passwordHash = passwordHash;
         this.roles = serializeRoles(roles);
         this.onboarded = onboarded;
+        this.approvalStatus = onboarded ? AccountStatus.APPROVED : AccountStatus.PENDING;
+        this.notificationStatus = NotificationStatus.NOT_REQUIRED;
+    }
+
+    /** @return the generated account identifier */
+    public @Nullable Long getId() {
+        return id;
     }
 
     /**
@@ -87,6 +104,16 @@ public class UserAccount extends BaseEntity {
         return onboarded;
     }
 
+    /** @return the administrative account decision */
+    public AccountStatus getApprovalStatus() {
+        return approvalStatus;
+    }
+
+    /** @return delivery state for the latest decision notification */
+    public NotificationStatus getNotificationStatus() {
+        return notificationStatus;
+    }
+
     /**
      * Updates the account credentials, roles, and onboarding state.
      *
@@ -98,6 +125,36 @@ public class UserAccount extends BaseEntity {
         this.passwordHash = passwordHash;
         this.roles = serializeRoles(roles);
         this.onboarded = onboarded;
+        this.approvalStatus = onboarded ? AccountStatus.APPROVED : AccountStatus.PENDING;
+    }
+
+    /** Approves a pending registration while preserving its password hash. */
+    public void approve(Set<String> roles) {
+        if (approvalStatus != AccountStatus.PENDING) {
+            throw new IllegalStateException("Only pending accounts can be approved.");
+        }
+        if (roles.isEmpty()) {
+            throw new IllegalArgumentException("At least one role is required.");
+        }
+        this.roles = serializeRoles(roles);
+        this.onboarded = true;
+        this.approvalStatus = AccountStatus.APPROVED;
+        this.notificationStatus = NotificationStatus.NOT_REQUIRED;
+    }
+
+    /** Rejects a pending registration without deleting its audit record. */
+    public void reject() {
+        if (approvalStatus != AccountStatus.PENDING) {
+            throw new IllegalStateException("Only pending accounts can be rejected.");
+        }
+        this.onboarded = false;
+        this.approvalStatus = AccountStatus.REJECTED;
+        this.notificationStatus = NotificationStatus.NOT_REQUIRED;
+    }
+
+    /** Records the result of decision-email delivery. */
+    public void notificationSent(boolean sent) {
+        this.notificationStatus = sent ? NotificationStatus.SENT : NotificationStatus.FAILED;
     }
 
     /**

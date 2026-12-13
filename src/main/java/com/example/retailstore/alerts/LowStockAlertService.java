@@ -3,6 +3,7 @@ package com.example.retailstore.alerts;
 import com.example.retailstore.catalog.Product;
 import com.example.retailstore.catalog.ProductCatalogCleared;
 import com.example.retailstore.catalog.ProductService;
+import com.example.retailstore.shared.events.SpringEventPublisher;
 import com.example.retailstore.stock.Stock;
 import com.example.retailstore.stock.StockLevelChanged;
 import com.example.retailstore.stock.StockService;
@@ -10,6 +11,7 @@ import com.example.retailstore.suppliers.ProductSupplier;
 import com.example.retailstore.suppliers.SupplierService;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -23,17 +25,20 @@ public class LowStockAlertService {
     private final ProductService productService;
     private final StockService stockService;
     private final SupplierService supplierService;
+    private final SpringEventPublisher eventPublisher;
 
     /** Dependencies for alert persistence and product/stock validation. */
     public LowStockAlertService(
             LowStockAlertRepository alertRepository,
             ProductService productService,
             StockService stockService,
-            SupplierService supplierService) {
+            SupplierService supplierService,
+            SpringEventPublisher eventPublisher) {
         this.alertRepository = alertRepository;
         this.productService = productService;
         this.stockService = stockService;
         this.supplierService = supplierService;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -120,8 +125,13 @@ public class LowStockAlertService {
         if (alert.isResolved()) {
             throw new IllegalArgumentException("Resolved alerts cannot be acknowledged.");
         }
+        boolean stateChanged = !alert.isAcknowledged();
         alert.acknowledge();
-        return alertRepository.save(alert);
+        LowStockAlert saved = alertRepository.save(alert);
+        if (stateChanged) {
+            eventPublisher.publish(new LowStockAlertReviewed(Objects.requireNonNull(saved.getId()), true));
+        }
+        return saved;
     }
 
     /**
@@ -146,8 +156,13 @@ public class LowStockAlertService {
         if (stock.getQuantityOnHand() > product.getReorderLevel()) {
             throw new IllegalArgumentException("Alert cannot be reopened after stock is replenished.");
         }
+        boolean stateChanged = alert.isAcknowledged();
         alert.reopen();
-        return alertRepository.save(alert);
+        LowStockAlert saved = alertRepository.save(alert);
+        if (stateChanged) {
+            eventPublisher.publish(new LowStockAlertReviewed(Objects.requireNonNull(saved.getId()), false));
+        }
+        return saved;
     }
 
     /** Clears alert rows when integration tests reset their product data. */

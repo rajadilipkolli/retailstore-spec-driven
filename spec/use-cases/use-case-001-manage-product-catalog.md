@@ -53,6 +53,12 @@
 - [ ] `ProductValidationTest` — SKU uniqueness and required field validation
 - [ ] `ProductListTest` — Product list display and pagination
 
+## Visual Verification
+
+- [x] Create, edit, list, new, and detail routes verified at 1920×1080.
+- [x] Main catalog flow and controls verified at desktop, tablet, and mobile breakpoints.
+- [x] Responsive form wrapping prevents tablet and mobile horizontal overflow.
+
 ---
 
 ## Navigation

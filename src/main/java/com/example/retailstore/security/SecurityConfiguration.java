@@ -47,6 +47,7 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth.requestMatchers(
                                 "/login",
+                                "/",
                                 "/register",
                                 "/forgot-password",
                                 "/reset-password",
@@ -60,7 +61,7 @@ public class SecurityConfiguration {
                                 "/alerts",
                                 "/alerts/**")
                         .permitAll()
-                        .requestMatchers("/", "/dashboard", "/home")
+                        .requestMatchers("/dashboard", "/home")
                         .authenticated())
                 .rememberMe(remember -> remember.rememberMeParameter("remember-me"))
                 .logout(logout -> logout.logoutSuccessUrl("/login"));

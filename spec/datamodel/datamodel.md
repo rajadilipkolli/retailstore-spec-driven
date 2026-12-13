@@ -12,7 +12,7 @@
 | Supplier        | id, name, contactPerson, email, phone, address, notes           | Has many Products (through ProductSupplier)                                          |
 | ProductSupplier | id, productId, supplierId, supplierSku, leadTimeDays            | Links Product to Supplier                                                            |
 | LowStockAlert   | id, productId, alertedAt, acknowledged                          | Triggered when Stock.quantityOnHand <= Product.reorderLevel                          |
-| UserAccount     | id, email, passwordHash, roles, onboarded                        | Authenticates application users; email is unique                                      |
+| UserAccount     | id, email, passwordHash, roles, onboarded, approvalStatus, notificationStatus | Authenticates application users; email is unique; pending registrations require ADMIN decisions |
 
 ## Relationships
 
@@ -61,6 +61,8 @@
 - `passwordHash`: BCrypt password hash; raw passwords are never persisted
 - `roles`: Comma-separated role values used to create Spring Security authorities
 - `onboarded`: Whether an administrator has approved the account for authentication
+- `approvalStatus`: Administrative decision state (`PENDING`, `APPROVED`, or `REJECTED`)
+- `notificationStatus`: Decision-email delivery state (`NOT_REQUIRED`, `SENT`, or `FAILED`)
 
 ## Persistence
 

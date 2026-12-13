@@ -57,6 +57,12 @@
 - [ ] `StockHistoryTest` — Verify history entries are logged correctly
 - [ ] `StockSearchTest` — Search by SKU and product name
 
+## Visual Verification
+
+- [x] List, detail, and adjustment routes verified at 1920×1080.
+- [x] Search, stock adjustment, updated quantity, and history flow verified.
+- [x] Desktop, tablet, and mobile layouts have no page-level horizontal overflow.
+
 ---
 
 ## Navigation

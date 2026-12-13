@@ -58,6 +58,12 @@
 - [ ] `AlertSortingTest` — Sort alerts by various criteria
 - [ ] `AlertSupplierSuggestionTest` — Verify correct supplier suggestions by lead time
 
+## Visual Verification
+
+- [x] Active, history, detail, and acknowledgement routes verified at 1920×1080.
+- [x] Acknowledge and reopen flows, supplier suggestions, and dashboard count refresh verified.
+- [x] Desktop, tablet, and mobile layouts have no page-level horizontal overflow.
+
 ---
 
 ## Navigation
