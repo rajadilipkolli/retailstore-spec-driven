@@ -235,7 +235,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() {
+    void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() throws InterruptedException {
         Product product = createProduct("SKU-508", "Hand Saw", "Tools", "6.00", 8, 2);
         List<UI> dashboards = List.of(mock(UI.class), mock(UI.class), mock(UI.class));
         var snapshots = new LinkedBlockingQueue<InventoryDashboardService.Snapshot>();
@@ -270,7 +270,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void br04_doesNotApplyAnOlderSnapshotAfterANewerOne() {
+    void br04_doesNotApplyAnOlderSnapshotAfterANewerOne() throws InterruptedException {
         Product product = createProduct("SKU-508A", "Back Saw", "Tools", "6.00", 8, 2);
         UI ui = mock(UI.class);
         when(ui.isAttached()).thenReturn(true);
@@ -304,7 +304,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void br04_acknowledgingAndReopeningRefreshTheAlertCountAfterCommit() {
+    void br04_acknowledgingAndReopeningRefreshTheAlertCountAfterCommit() throws InterruptedException {
         Product product = createProduct("SKU-508B", "Hacksaw", "Tools", "6.00", 2, 2);
         Long alertId =
                 Objects.requireNonNull(alertService.activeAlerts().getFirst().getId());
