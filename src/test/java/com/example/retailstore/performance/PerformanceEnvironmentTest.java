@@ -138,13 +138,13 @@ class PerformanceEnvironmentTest {
         Files.createDirectories(browserReport);
         Files.deleteIfExists(summary);
         Files.deleteIfExists(trace);
-        ensurePlaywrightDependency(browserReport.resolve("install.log"));
-
         Process process;
         boolean completed = false;
         boolean browserPassed;
-        String failure = "Browser process did not start.";
+        String failure = "Playwright dependency setup failed; see playwright/install.log if available.";
         try {
+            ensurePlaywrightDependency(browserReport.resolve("install.log"));
+            failure = "Browser process did not start.";
             process = new ProcessBuilder(
                             "node",
                             "src/test/javascript/performance/vaadin-smoke.mjs",
