@@ -1,6 +1,7 @@
 package com.example.retailstore.security;
 
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
@@ -49,6 +50,7 @@ public class RegisterView extends VerticalLayout {
             }
             Notification.show("Registration submitted for administrator approval.");
         });
+        submit.addThemeVariants(ButtonVariant.PRIMARY);
         submit.addClassName("primary-action");
 
         Div panel = new Div();

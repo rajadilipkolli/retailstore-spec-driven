@@ -1,5 +1,6 @@
 package com.example.retailstore.dashboard;
 
+import com.example.retailstore.alerts.LowStockAlertReviewed;
 import com.example.retailstore.alerts.LowStockAlertService;
 import com.example.retailstore.catalog.Product;
 import com.example.retailstore.catalog.ProductService;
@@ -37,7 +38,9 @@ public class InventoryDashboardService {
     private final StockHistoryRepository historyRepository;
     private final LowStockAlertService alertService;
     private final TransactionTemplate snapshotTransaction;
-    private final ConcurrentMap<UI, Consumer<Snapshot>> dashboardRefreshers = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UI, DashboardRefresher> dashboardRefreshers = new ConcurrentHashMap<>();
+    private final Object refreshPipeline = new Object();
+    private long snapshotSequence;
 
     /** Dependencies for current catalog, stock, history, and alert data. */
     public InventoryDashboardService(
@@ -115,32 +118,71 @@ public class InventoryDashboardService {
                 mostValuableItems);
     }
 
-    /** Registers the current UI for refreshes after committed stock changes. */
+    /** Registers the current UI and queues its initial snapshot in the refresh pipeline. */
     public void registerDashboard(UI ui, Consumer<Snapshot> refresh) {
-        dashboardRefreshers.put(ui, refresh);
+        synchronized (refreshPipeline) {
+            DashboardRefresher dashboardRefresher = new DashboardRefresher(refresh);
+            dashboardRefreshers.put(ui, dashboardRefresher);
+            captureAndDeliverSnapshot();
+        }
     }
 
     /** Removes a dashboard UI when its view is detached. */
     public void unregisterDashboard(UI ui) {
-        dashboardRefreshers.remove(ui);
+        synchronized (refreshPipeline) {
+            dashboardRefreshers.remove(ui);
+        }
     }
 
     /** Refreshes open dashboards only after the stock change and its alert reconciliation commit. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void stockLevelChanged(StockLevelChanged event) {
+        refreshDashboards();
+    }
+
+    /** Refreshes open dashboards after an alert acknowledgement or reopening commits. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void alertReviewed(LowStockAlertReviewed event) {
+        refreshDashboards();
+    }
+
+    private void refreshDashboards() {
+        synchronized (refreshPipeline) {
+            captureAndDeliverSnapshot();
+        }
+    }
+
+    private void captureAndDeliverSnapshot() {
         if (dashboardRefreshers.isEmpty()) return;
         Snapshot snapshot = snapshot();
+        long sequence = ++snapshotSequence;
         dashboardRefreshers.forEach((ui, refresh) -> {
             try {
                 ui.access(() -> {
-                    if (ui.isAttached()) {
-                        refresh.accept(snapshot);
+                    if (ui.isAttached() && dashboardRefreshers.get(ui) == refresh) {
+                        refresh.deliver(sequence, snapshot);
                     }
                 });
             } catch (UIDetachedException ignored) {
                 dashboardRefreshers.remove(ui, refresh);
             }
         });
+    }
+
+    private static final class DashboardRefresher {
+        private final Consumer<Snapshot> refresh;
+        private long deliveredSequence;
+
+        private DashboardRefresher(Consumer<Snapshot> refresh) {
+            this.refresh = refresh;
+        }
+
+        private synchronized void deliver(long sequence, Snapshot snapshot) {
+            if (sequence > deliveredSequence) {
+                refresh.accept(snapshot);
+                deliveredSequence = sequence;
+            }
+        }
     }
 
     private RecentStockChange toRecentStockChange(StockHistory history, Map<Long, Product> productsById) {

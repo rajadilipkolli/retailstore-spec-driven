@@ -2,6 +2,7 @@ package com.example.retailstore.security;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.login.LoginForm;
 import com.vaadin.flow.component.login.LoginI18n;
@@ -43,7 +44,9 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
         rememberMe.getElement().setAttribute("slot", "custom-form-area");
         loginForm.getElement().appendChild(rememberMe.getElement());
 
-        panel.add(loginForm);
+        Anchor registerLink = new Anchor("/register", "Create an account");
+        registerLink.addClassName("register-link");
+        panel.add(loginForm, registerLink);
         add(panel);
     }
 

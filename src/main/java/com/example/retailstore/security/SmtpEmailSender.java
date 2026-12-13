@@ -38,4 +38,25 @@ public class SmtpEmailSender implements EmailSender {
         message.setText("Use this single-use link to reset your password: " + resetUrl);
         mailSender.send(message);
     }
+
+    @Override
+    public void sendAccountApproved(String recipient) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(recipient);
+        message.setSubject("Your Retail Store account was approved");
+        message.setText("Your Retail Store account is now approved. You may sign in at the application login page.");
+        mailSender.send(message);
+    }
+
+    @Override
+    public void sendAccountRejected(String recipient) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(recipient);
+        message.setSubject("Retail Store account registration decision");
+        message.setText(
+                "Your Retail Store account registration was not approved. Contact an administrator for details.");
+        mailSender.send(message);
+    }
 }

@@ -14,6 +14,11 @@ html, body {
 .auth-view {
 	background: radial-gradient(circle at 20% 15%, #f7d9b8 0, transparent 32%), linear-gradient(135deg, #e8efe7, #f7f1df);
 	color: var(--auth-ink);
+	box-sizing: border-box;
+	min-height: 100vh;
+	height: auto !important;
+	justify-content: safe center !important;
+	padding: 1rem 0;
 }
 
 .login-panel,
@@ -25,6 +30,7 @@ html, body {
 	border-radius: 8px;
 	background: var(--auth-surface);
 	box-shadow: 0 1.5rem 4rem rgba(23, 34, 27, 0.12);
+	flex-shrink: 0;
 }
 
 .login-panel vaadin-login-form {
@@ -33,6 +39,18 @@ html, body {
 
 .login-panel vaadin-checkbox {
 	margin-top: 0.75rem;
+}
+
+.register-link {
+	display: block;
+	margin-top: 1rem;
+	text-align: center;
+	color: var(--auth-accent);
+	font-weight: 600;
+}
+
+.register-link:hover {
+	text-decoration-thickness: 2px;
 }
 
 .auth-view h2 {
@@ -50,8 +68,12 @@ html, body {
 }
 
 .primary-action {
-	background: var(--auth-accent);
-	color: white;
+	--aura-accent-color: var(--auth-accent);
+	--aura-accent-color-light: var(--auth-accent);
+	--aura-accent-color-dark: var(--auth-accent);
+	--aura-accent-contrast-color: white;
+	--aura-accent-contrast-color-light: white;
+	--aura-accent-contrast-color-dark: white;
 }
 
 .stock-layout {
@@ -96,6 +118,35 @@ html, body {
 
 .alert-layout vaadin-grid {
 	width: 100%;
+}
+
+.account-approval-layout {
+	width: 100%;
+	min-width: 0;
+}
+
+.account-approval-layout > vaadin-vertical-layout {
+	min-width: 0;
+}
+
+.account-approval-layout vaadin-grid {
+	width: 100%;
+}
+
+.account-approval-actions {
+	flex-wrap: wrap;
+}
+
+.account-approval-layout .invalid,
+.account-approval-layout .stale,
+.account-approval-layout .notification_failed {
+	color: var(--aura-red-text);
+}
+
+.account-approval-layout .approved,
+.account-approval-layout .rejected,
+.account-approval-layout .notification_sent {
+	color: var(--aura-success-text);
 }
 
 .dashboard-layout {
@@ -162,6 +213,18 @@ html, body {
 }
 
 @media (max-width: 600px) {
+	.navigation-panel {
+		width: 100% !important;
+	}
+
+	.account-approval-layout {
+		flex-direction: column;
+	}
+
+	.account-approval-layout > vaadin-vertical-layout {
+		width: 100%;
+	}
+
 	.alert-layout {
 		flex-direction: column;
 	}

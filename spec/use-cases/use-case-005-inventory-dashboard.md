@@ -24,7 +24,7 @@
   - Top 10 most valuable inventory items (by total value)
 - I can click on any metric to drill down to detailed information
 - I can click on an alert summary to jump to the alerts page
-- Dashboard updates in real-time as stock levels change
+- Dashboard updates in real-time as stock levels or alert review states change
 
 ---
 
@@ -35,7 +35,7 @@
 | BR-01 | Stock value is calculated as quantityOnHand × unitCost |
 | BR-02 | Low-stock count includes only unacknowledged alerts |
 | BR-03 | Zero-stock products are highlighted separately |
-| BR-04 | Dashboard metrics are recalculated when stock changes |
+| BR-04 | Dashboard metrics are recalculated after stock or alert-review state changes commit |
 | BR-05 | Only current data is shown; historical comparisons are not included |
 
 ---
@@ -49,6 +49,7 @@
 - [ ] Recent stock transactions are displayed with timestamp and reason
 - [ ] Top inventory value items are ranked and displayed
 - [ ] All metrics update when stock is adjusted
+- [ ] Acknowledging or reopening an alert refreshes the displayed alert count after the change commits
 - [ ] Clicking metrics navigates to appropriate detail pages
 - [ ] Dashboard is responsive and loads quickly
 
@@ -61,13 +62,19 @@
 - [ ] `DashboardNavigationTest` — Verify drill-down links work correctly
 - [ ] `DashboardUpdateTest` — Verify real-time updates when stock changes
 
+## Visual Verification
+
+- [x] Root and dashboard routes verified at 1920×1080.
+- [x] Metrics, transactions, ranked inventory, drill-down navigation, and alert refresh verified.
+- [x] Shared navigation is constrained to a readable sidebar; no page-level overflow at desktop, tablet, or mobile.
+
 ---
 
 ## Navigation
 
-Authenticated users reach the Inventory Dashboard through the shared navigation panel on `/home`. The panel links to Home, Product Catalog, Stock Tracking, Suppliers, Low-Stock Alerts, and Inventory Dashboard.
+Authenticated users reach the Inventory Dashboard through the shared navigation panel on `/home`. The panel links to Home, Product Catalog, Stock Tracking, Suppliers, Low-Stock Alerts, and Inventory Dashboard. Dashboard routes require authentication and reject anonymous Flow navigation.
 
-Dashboard metrics are publicly readable. Any administrative configuration controls are restricted to users with the `ADMIN` role.
+Any administrative configuration controls are restricted to users with the `ADMIN` role.
 
 ## UI / Routes
 
@@ -75,5 +82,5 @@ The dashboard is the main landing page and overview.
 
 | Route | Access | Notes |
 |-------|--------|-------|
-| `/` | public | Main dashboard with inventory metrics and alerts |
-| `/dashboard` | public | Same as root (alternative route) |
+| `/` | authenticated | Main dashboard with inventory metrics and alerts |
+| `/dashboard` | authenticated | Same as root (alternative route) |

@@ -138,6 +138,7 @@ public class AccountService implements UserDetailsService {
         UserAccount account = accountRepository.findByEmail(normalize(email)).orElse(null);
         if (account == null
                 || !account.isOnboarded()
+                || account.getApprovalStatus() != AccountStatus.APPROVED
                 || account.getRoles().contains(BOOTSTRAP_PASSWORD_CHANGE_REQUIRED)) {
             throw new UsernameNotFoundException("Account not found");
         }

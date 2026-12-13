@@ -57,6 +57,12 @@
 - [ ] `SupplierProductsTest` — Link and view supplier products
 - [ ] `SupplierListTest` — Display supplier list and search
 
+## Visual Verification
+
+- [x] List, detail, new, edit, and product-association routes verified at 1920×1080.
+- [x] Supplier creation, editing, and product association flow verified.
+- [x] Desktop, tablet, and mobile layouts have no page-level horizontal overflow.
+
 ---
 
 ## Navigation

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="005-add-account-approval-state" author="retailstore">
+        <addColumn tableName="user_accounts">
+            <column name="approval_status" type="VARCHAR(20)" defaultValue="PENDING">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notification_status" type="VARCHAR(20)" defaultValue="NOT_REQUIRED">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <update tableName="user_accounts">
+            <column name="approval_status" value="APPROVED"/>
+            <where>onboarded = TRUE</where>
+        </update>
+        <update tableName="user_accounts">
+            <column name="approval_status" value="PENDING"/>
+            <where>onboarded = FALSE</where>
+        </update>
+        <dropDefaultValue tableName="user_accounts" columnName="approval_status"/>
+    </changeSet>
+</databaseChangeLog>

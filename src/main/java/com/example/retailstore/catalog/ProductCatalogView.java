@@ -136,6 +136,8 @@ public class ProductCatalogView extends VerticalLayout implements HasUrlParamete
     private VerticalLayout createForm() {
         HorizontalLayout formLayout = new HorizontalLayout(
                 skuField, nameField, categoryField, unitCostField, reorderLevelField, initialStockField);
+        formLayout.setWidthFull();
+        formLayout.getStyle().set("flex-wrap", "wrap");
         formLayout.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
         descriptionField.setWidthFull();
         saveButton.addClickListener(click -> saveProduct());

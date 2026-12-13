@@ -1,6 +1,7 @@
 package com.example.retailstore.usecases.uc005_inventory_dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -104,6 +106,15 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
     }
 
     @Test
+    @WithAnonymousUser
+    void mainFlow_anonymousFlowNavigationToDashboardIsDenied() {
+        assertThatThrownBy(() -> navigate(InventoryDashboardView.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("LoginView")
+                .hasMessageContaining("InventoryDashboardView");
+    }
+
+    @Test
     @WithMockUser(roles = "ADMIN")
     void br01_inventoryValueUsesCurrentQuantityAndUnitCost() {
         Product product = createProduct("SKU-503", "Torque Wrench", "Tools", "3.25", 10, 2);
@@ -161,6 +172,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
                     .access(any(Command.class));
             dashboardService.registerDashboard(ui, snapshots::add);
         }
+        snapshots.clear();
 
         try {
             stockService.adjust(Objects.requireNonNull(product.getId()), StockChangeType.OUT, 3, "Job usage");
@@ -172,6 +184,69 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
             dashboards.forEach(dashboardService::unregisterDashboard);
         }
         assertThat(dashboardService.snapshot().recentChanges()).hasSize(1);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void br04_doesNotApplyAnOlderSnapshotAfterANewerOne() {
+        Product product = createProduct("SKU-508A", "Back Saw", "Tools", "6.00", 8, 2);
+        UI ui = mock(UI.class);
+        when(ui.isAttached()).thenReturn(true);
+        List<Command> deliveries = new ArrayList<>();
+        List<InventoryDashboardService.Snapshot> applied = new ArrayList<>();
+        doAnswer(invocation -> {
+                    deliveries.add(invocation.getArgument(0));
+                    return null;
+                })
+                .when(ui)
+                .access(any(Command.class));
+        dashboardService.registerDashboard(ui, applied::add);
+
+        try {
+            stockService.adjust(Objects.requireNonNull(product.getId()), StockChangeType.OUT, 3, "Job usage");
+
+            assertThat(deliveries).hasSize(2);
+            deliveries.getLast().execute();
+            deliveries.getFirst().execute();
+
+            assertThat(applied)
+                    .singleElement()
+                    .extracting(InventoryDashboardService.Snapshot::totalInventoryValue)
+                    .isEqualTo(new BigDecimal("30.00"));
+        } finally {
+            dashboardService.unregisterDashboard(ui);
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void br04_acknowledgingAndReopeningRefreshTheAlertCountAfterCommit() {
+        Product product = createProduct("SKU-508B", "Hacksaw", "Tools", "6.00", 2, 2);
+        Long alertId =
+                Objects.requireNonNull(alertService.activeAlerts().getFirst().getId());
+        UI ui = mock(UI.class);
+        when(ui.isAttached()).thenReturn(true);
+        doAnswer(invocation -> {
+                    invocation.<Command>getArgument(0).execute();
+                    return null;
+                })
+                .when(ui)
+                .access(any(Command.class));
+        List<InventoryDashboardService.Snapshot> snapshots = new ArrayList<>();
+        dashboardService.registerDashboard(ui, snapshots::add);
+        snapshots.clear();
+
+        try {
+            alertService.acknowledge(alertId);
+            alertService.acknowledge(alertId);
+            alertService.reopen(alertId);
+
+            assertThat(snapshots)
+                    .extracting(InventoryDashboardService.Snapshot::lowStockAlertCount)
+                    .containsExactly(0L, 1L);
+        } finally {
+            dashboardService.unregisterDashboard(ui);
+        }
     }
 
     @Test

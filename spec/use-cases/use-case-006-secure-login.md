@@ -153,6 +153,12 @@
 - [ ] Verify each business rule BR-01 through BR-06.
 - [ ] Verify business rules BR-07 and BR-08.
 
+## Visual Verification
+
+- [x] Login, registration, password recovery, invalid reset, and home routes verified at 1920×1080.
+- [x] Anonymous route protection, invalid login, valid login, registration, and recovery feedback verified.
+- [x] Auth forms remain centered and readable at desktop, tablet, and mobile breakpoints with no page-level overflow.
+
 ## Navigation
 
 After authentication, `/home` displays a shared navigation panel linking to Home, Product Catalog, Stock Tracking, Suppliers, Low-Stock Alerts, and Inventory Dashboard. The panel is available to all authenticated roles; role-specific actions remain hidden unless the user has the required role.
