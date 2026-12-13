@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "prepare-debug-classpath",
+            "type": "shell",
+            "command": "${workspaceFolder}\\mvnw.cmd",
+            "args": [
+                "-q",
+                "dependency:copy-dependencies",
+                "-DincludeScope=runtime",
+                "-DoutputDirectory=${workspaceFolder}\\target\\debug-libs"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        }
+    ]
+}

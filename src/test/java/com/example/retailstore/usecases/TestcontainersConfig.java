@@ -14,7 +14,7 @@ import org.testcontainers.utility.DockerImageName;
 public class TestcontainersConfig {
 
     @Container
-    MailpitContainer mailpit = new MailpitContainer("axllent/mailpit:v1.34");
+    MailpitContainer mailpit = new MailpitContainer("axllent/mailpit:v1.35");
 
     @Bean
     @ServiceConnection
