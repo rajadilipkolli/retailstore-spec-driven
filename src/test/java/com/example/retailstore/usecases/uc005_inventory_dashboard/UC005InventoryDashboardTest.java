@@ -238,7 +238,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
     void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() {
         Product product = createProduct("SKU-508", "Hand Saw", "Tools", "6.00", 8, 2);
         List<UI> dashboards = List.of(mock(UI.class), mock(UI.class), mock(UI.class));
-        List<InventoryDashboardService.Snapshot> snapshots = new CopyOnWriteArrayList<>();
+        var snapshots = new LinkedBlockingQueue<InventoryDashboardService.Snapshot>();
         AtomicBoolean firstAccess = new AtomicBoolean(true);
         for (UI ui : dashboards) {
             when(ui.isAttached()).thenReturn(true);
@@ -258,9 +258,10 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
         try {
             stockService.adjust(Objects.requireNonNull(product.getId()), StockChangeType.OUT, 3, "Job usage");
 
-            assertThat(snapshots).hasSize(2);
-            assertThat(snapshots.getFirst()).isSameAs(snapshots.getLast());
-            assertThat(snapshots.getFirst().totalInventoryValue()).isEqualByComparingTo("30.00");
+            InventoryDashboardService.Snapshot first = Objects.requireNonNull(snapshots.poll(10, TimeUnit.SECONDS));
+            InventoryDashboardService.Snapshot second = Objects.requireNonNull(snapshots.poll(10, TimeUnit.SECONDS));
+            assertThat(first).isSameAs(second);
+            assertThat(first.totalInventoryValue()).isEqualByComparingTo("30.00");
         } finally {
             dashboards.forEach(dashboardService::unregisterDashboard);
         }
@@ -273,7 +274,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
         Product product = createProduct("SKU-508A", "Back Saw", "Tools", "6.00", 8, 2);
         UI ui = mock(UI.class);
         when(ui.isAttached()).thenReturn(true);
-        List<Command> deliveries = new CopyOnWriteArrayList<>();
+        var deliveries = new LinkedBlockingQueue<Command>();
         List<InventoryDashboardService.Snapshot> applied = new CopyOnWriteArrayList<>();
         doAnswer(invocation -> {
                     deliveries.add(invocation.getArgument(0));
@@ -284,11 +285,13 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
         dashboardService.registerDashboard(ui, applied::add);
 
         try {
+            Command initial = Objects.requireNonNull(deliveries.poll(5, TimeUnit.SECONDS));
+
             stockService.adjust(Objects.requireNonNull(product.getId()), StockChangeType.OUT, 3, "Job usage");
 
-            assertThat(deliveries).hasSize(2);
-            deliveries.getLast().execute();
-            deliveries.getFirst().execute();
+            Command updated = Objects.requireNonNull(deliveries.poll(10, TimeUnit.SECONDS));
+            updated.execute();
+            initial.execute();
 
             assertThat(applied)
                     .singleElement()
@@ -313,16 +316,19 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
                 })
                 .when(ui)
                 .access(any(Command.class));
-        List<InventoryDashboardService.Snapshot> snapshots = new CopyOnWriteArrayList<>();
+        var snapshots = new LinkedBlockingQueue<InventoryDashboardService.Snapshot>();
         dashboardService.registerDashboard(ui, snapshots::add);
         snapshots.clear();
 
         try {
             alertService.acknowledge(alertId);
+            InventoryDashboardService.Snapshot acknowledged =
+                    Objects.requireNonNull(snapshots.poll(10, TimeUnit.SECONDS));
             alertService.acknowledge(alertId);
             alertService.reopen(alertId);
+            InventoryDashboardService.Snapshot reopened = Objects.requireNonNull(snapshots.poll(10, TimeUnit.SECONDS));
 
-            assertThat(snapshots)
+            assertThat(List.of(acknowledged, reopened))
                     .extracting(InventoryDashboardService.Snapshot::lowStockAlertCount)
                     .containsExactly(0L, 1L);
         } finally {

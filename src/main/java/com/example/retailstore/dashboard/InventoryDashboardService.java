@@ -1,6 +1,5 @@
 package com.example.retailstore.dashboard;
 
-import com.example.retailstore.alerts.LowStockAlertReviewed;
 import com.example.retailstore.alerts.LowStockAlertService;
 import com.example.retailstore.catalog.Product;
 import com.example.retailstore.catalog.ProductService;
@@ -8,7 +7,6 @@ import com.example.retailstore.stock.Stock;
 import com.example.retailstore.stock.StockChangeType;
 import com.example.retailstore.stock.StockHistory;
 import com.example.retailstore.stock.StockHistoryRepository;
-import com.example.retailstore.stock.StockLevelChanged;
 import com.example.retailstore.stock.StockService;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.UIDetachedException;
@@ -26,8 +24,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Provides current inventory metrics and refresh notifications for dashboard sessions. */
@@ -133,18 +129,6 @@ public class InventoryDashboardService {
         synchronized (refreshPipeline) {
             dashboardRefreshers.remove(ui);
         }
-    }
-
-    /** Refreshes open dashboards only after the stock change and its alert reconciliation commit. */
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void stockLevelChanged(StockLevelChanged event) {
-        refreshDashboards();
-    }
-
-    /** Refreshes open dashboards after an alert acknowledgement or reopening commits. */
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void alertReviewed(LowStockAlertReviewed event) {
-        refreshDashboards();
     }
 
     void refreshDashboards() {

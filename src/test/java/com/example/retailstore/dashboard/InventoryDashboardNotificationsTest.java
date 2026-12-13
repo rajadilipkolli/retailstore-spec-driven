@@ -20,7 +20,6 @@ import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
-import org.springframework.transaction.CannotCreateTransactionException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -97,10 +96,10 @@ class InventoryDashboardNotificationsTest {
     }
 
     @Test
-    void recoveryPollingRetriesAfterTransactionStartupFailure() throws InterruptedException {
+    void recoveryPollingRetriesAfterRuntimeFailure() throws InterruptedException {
         var recovered = new CountDownLatch(1);
         var service = mock(InventoryDashboardService.class);
-        doThrow(new CannotCreateTransactionException("Database connection unavailable"))
+        doThrow(new IllegalStateException("Temporary snapshot failure"))
                 .doAnswer(invocation -> {
                     recovered.countDown();
                     return null;

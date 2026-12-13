@@ -14,9 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.CannotCreateTransactionException;
 
 /** Refreshes this instance's dashboards when any instance commits inventory changes. */
 @Component
@@ -114,7 +112,7 @@ class InventoryDashboardNotifications implements SmartLifecycle {
     private void refreshDashboards() {
         try {
             dashboardService.refreshDashboards();
-        } catch (DataAccessException | CannotCreateTransactionException failure) {
+        } catch (RuntimeException failure) {
             LOG.warn("Dashboard snapshot reload failed; retrying on the next notification or recovery poll.", failure);
         }
     }
