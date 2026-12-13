@@ -85,6 +85,14 @@ the report.
 - Disable Spring Boot Docker Compose auto-start for the performance profile to prevent accidental reuse of development
   containers.
 - Configure the application with the performance container connection details.
+- The performance profile uses a 60-connection Hikari pool for the default 200-user workload. Up to 50 virtual users
+  exercise mutation flows; after-commit event completion requires a second connection before the original is released.
+  Keep spare connections for those nested transactions to avoid pool starvation. Larger runs must size the pool and
+  PostgreSQL connection limit together; virtual threads do not remove this requirement.
+- The PostgreSQL performance container starts with `max_connections=200`, verified by the readiness test. This allows
+  two 60-connection application pools plus one dedicated session-affine notification connection per instance and
+  connection headroom. `@ServiceConnection` connects directly to PostgreSQL; no transaction-mode proxy is involved.
+  This provisions database capacity for replicas but does not itself start a second application instance.
 - Run database migrations against the empty performance database, seed the deterministic fixture set exactly once, and
   verify the seed before measurement begins.
 - Tear down containers and generated performance reports' temporary data after the run while retaining final reports under
@@ -100,6 +108,9 @@ the report.
   - `USER`
 - Seed enough products, stock balances, suppliers, product-supplier links, and low-stock alerts to avoid all virtual users
   selecting the same mutable record.
+- The test-only alert-review adapter serializes mutations per alert, not across all alerts. It reloads the selected
+  alert inside that lock so concurrent reviews of one fixture safely alternate acknowledgement and reopening while
+  reviews of different fixtures proceed independently.
 - Use deterministic prefixes for synthetic records so cleanup and diagnostics are straightforward.
 - Generate unique emails and adjustment reasons for mutation scenarios.
 - Registration scenarios may create pending accounts only inside the isolated database.

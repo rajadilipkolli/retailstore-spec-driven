@@ -23,6 +23,7 @@ class PerformanceContainersConfig {
     @ServiceConnection
     PostgreSQLContainer postgres() {
         return new PostgreSQLContainer(DockerImageName.parse("postgres:19-alpine"))
+                .withCommand("postgres", "-c", "max_connections=200")
                 .withDatabaseName("retailstore_performance")
                 .withUsername("performance")
                 .withPassword("performance");

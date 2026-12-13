@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -146,7 +147,7 @@ public class InventoryDashboardService {
         refreshDashboards();
     }
 
-    private void refreshDashboards() {
+    void refreshDashboards() {
         synchronized (refreshPipeline) {
             captureAndDeliverSnapshot();
         }
@@ -166,12 +167,14 @@ public class InventoryDashboardService {
     }
 
     private void deliverSnapshot(UI ui, DashboardRefresher refresh, long sequence, Snapshot snapshot) {
+        if (snapshot.equals(refresh.queuedSnapshot)) return;
         try {
             ui.access(() -> {
                 if (ui.isAttached() && dashboardRefreshers.get(ui) == refresh) {
                     refresh.deliver(sequence, snapshot);
                 }
             });
+            refresh.queuedSnapshot = snapshot;
         } catch (UIDetachedException ignored) {
             dashboardRefreshers.remove(ui, refresh);
         }
@@ -180,6 +183,7 @@ public class InventoryDashboardService {
     private static final class DashboardRefresher {
         private final Consumer<Snapshot> refresh;
         private long deliveredSequence;
+        private @Nullable Snapshot queuedSnapshot;
 
         private DashboardRefresher(Consumer<Snapshot> refresh) {
             this.refresh = refresh;

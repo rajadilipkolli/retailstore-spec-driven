@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="007-dashboard-notifications" author="retailstore" dbms="postgresql">
+        <sql splitStatements="false">
+            CREATE FUNCTION notify_inventory_dashboard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                PERFORM pg_notify('retailstore_inventory_changed', '');
+                RETURN NULL;
+            END;
+            $$;
+        </sql>
+        <sql>
+            CREATE TRIGGER products_dashboard_changed
+            AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON products
+            FOR EACH STATEMENT EXECUTE FUNCTION notify_inventory_dashboard();
+            CREATE TRIGGER stocks_dashboard_changed
+            AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON stocks
+            FOR EACH STATEMENT EXECUTE FUNCTION notify_inventory_dashboard();
+            CREATE TRIGGER stock_history_dashboard_changed
+            AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON stock_history
+            FOR EACH STATEMENT EXECUTE FUNCTION notify_inventory_dashboard();
+            CREATE TRIGGER alerts_dashboard_changed
+            AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON low_stock_alerts
+            FOR EACH STATEMENT EXECUTE FUNCTION notify_inventory_dashboard();
+        </sql>
+        <rollback>
+            <sql>
+                DROP TRIGGER alerts_dashboard_changed ON low_stock_alerts;
+                DROP TRIGGER stock_history_dashboard_changed ON stock_history;
+                DROP TRIGGER stocks_dashboard_changed ON stocks;
+                DROP TRIGGER products_dashboard_changed ON products;
+                DROP FUNCTION notify_inventory_dashboard();
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

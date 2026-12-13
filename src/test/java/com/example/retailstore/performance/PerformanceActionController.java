@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -34,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 class PerformanceActionController {
 
     private final AtomicLong sequence = new AtomicLong();
+    private final Map<Long, Object> alertLocks = new ConcurrentHashMap<>();
     private final String runnerToken;
     private final AccountService accountService;
     private final PerformanceMailAudit mailAudit;
@@ -88,8 +90,8 @@ class PerformanceActionController {
         authorizeRunner(token);
         List<Product> products = productService.listAll().stream()
                 .filter(product -> stockService
-                                .findByProductId(Objects.requireNonNull(product.getId()))
-                                .getQuantityOnHand()
+                        .findByProductId(Objects.requireNonNull(product.getId()))
+                        .getQuantityOnHand()
                         > product.getReorderLevel())
                 .toList();
         Product product = products.get((int) (sequence.incrementAndGet() % products.size()));
@@ -112,13 +114,13 @@ class PerformanceActionController {
                 "count", suppliers.size(),
                 "supplierId", Objects.requireNonNull(supplier.getId()),
                 "productOffers",
-                        supplierService
-                                .productsForSupplier(Objects.requireNonNull(supplier.getId()))
-                                .size());
+                supplierService
+                        .productsForSupplier(Objects.requireNonNull(supplier.getId()))
+                        .size());
     }
 
     @PostMapping("/review-alert")
-    synchronized Map<String, Object> reviewAlert(@RequestHeader("X-Performance-Token") String token) {
+    Map<String, Object> reviewAlert(@RequestHeader("X-Performance-Token") String token) {
         authorizeRunner(token);
         List<LowStockAlert> alerts = alertService.history().stream()
                 .filter(candidate -> !candidate.isResolved())
@@ -126,14 +128,14 @@ class PerformanceActionController {
         if (alerts.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "No low-stock alert.");
         }
-        LowStockAlert alert = alerts.get((int) (sequence.incrementAndGet() % alerts.size()));
-        Long id = Objects.requireNonNull(alert.getId());
-        if (alert.isAcknowledged()) {
-            alertService.reopen(id);
-        } else {
-            alertService.acknowledge(id);
+        Long id = Objects.requireNonNull(
+                alerts.get((int) (sequence.incrementAndGet() % alerts.size())).getId());
+        // Serialize only reviews of the same fixture, reloading state after any preceding review commits.
+        synchronized (alertLocks.computeIfAbsent(id, ignored -> new Object())) {
+            LowStockAlert alert = alertService.findById(id);
+            LowStockAlert reviewed = alert.isAcknowledged() ? alertService.reopen(id) : alertService.acknowledge(id);
+            return Map.of("alertId", id, "acknowledged", reviewed.isAcknowledged(), "reviewedAt", Instant.now());
         }
-        return Map.of("alertId", id, "acknowledged", !alert.isAcknowledged(), "reviewedAt", Instant.now());
     }
 
     @PostMapping("/approve-account")

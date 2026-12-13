@@ -26,11 +26,15 @@ import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.server.Command;
 import java.math.BigDecimal;
-import java.util.ArrayList;
+import java.sql.Connection;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +60,9 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Autowired
     private InventoryDashboardService dashboardService;
+
+    @Autowired
+    private DataSource dataSource;
 
     @BeforeEach
     void clearData() {
@@ -171,8 +178,8 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
                 })
                 .when(second)
                 .access(any(Command.class));
-        List<InventoryDashboardService.Snapshot> firstSnapshots = new ArrayList<>();
-        List<InventoryDashboardService.Snapshot> secondSnapshots = new ArrayList<>();
+        List<InventoryDashboardService.Snapshot> firstSnapshots = new CopyOnWriteArrayList<>();
+        List<InventoryDashboardService.Snapshot> secondSnapshots = new CopyOnWriteArrayList<>();
 
         dashboardService.registerDashboard(first, firstSnapshots::add);
         try {
@@ -188,10 +195,50 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void br04_committedDatabaseChangesRefreshWithoutALocalSpringEvent() throws Exception {
+        Product product = createProduct("SKU-508C", "Cross-instance saw", "Tools", "2.00", 10, 1);
+        UI ui = mock(UI.class);
+        when(ui.isAttached()).thenReturn(true);
+        doAnswer(invocation -> {
+                    invocation.<Command>getArgument(0).execute();
+                    return null;
+                })
+                .when(ui)
+                .access(any(Command.class));
+        var snapshots = new LinkedBlockingQueue<InventoryDashboardService.Snapshot>();
+        dashboardService.registerDashboard(ui, snapshots::add);
+        assertThat(Objects.requireNonNull(snapshots.poll(5, TimeUnit.SECONDS)).totalInventoryValue())
+                .isEqualByComparingTo("20.00");
+
+        try (Connection writer = dataSource.getConnection();
+                var statement = writer.prepareStatement("UPDATE products SET unit_cost = ? WHERE id = ?")) {
+            writer.setAutoCommit(false);
+            statement.setBigDecimal(1, new BigDecimal("3.00"));
+            statement.setLong(2, Objects.requireNonNull(product.getId()));
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+            assertThat(snapshots.poll(200, TimeUnit.MILLISECONDS)).isNull();
+
+            writer.commit();
+
+            assertThat(Objects.requireNonNull(snapshots.poll(10, TimeUnit.SECONDS))
+                            .totalInventoryValue())
+                    .isEqualByComparingTo("30.00");
+
+            statement.setBigDecimal(1, new BigDecimal("7.00"));
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+            writer.rollback();
+            assertThat(snapshots.poll(200, TimeUnit.MILLISECONDS)).isNull();
+        } finally {
+            dashboardService.unregisterDashboard(ui);
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void br04_stockChangesNotifyDashboardsWithOneSharedSnapshot() {
         Product product = createProduct("SKU-508", "Hand Saw", "Tools", "6.00", 8, 2);
         List<UI> dashboards = List.of(mock(UI.class), mock(UI.class), mock(UI.class));
-        List<InventoryDashboardService.Snapshot> snapshots = new ArrayList<>();
+        List<InventoryDashboardService.Snapshot> snapshots = new CopyOnWriteArrayList<>();
         AtomicBoolean firstAccess = new AtomicBoolean(true);
         for (UI ui : dashboards) {
             when(ui.isAttached()).thenReturn(true);
@@ -226,8 +273,8 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
         Product product = createProduct("SKU-508A", "Back Saw", "Tools", "6.00", 8, 2);
         UI ui = mock(UI.class);
         when(ui.isAttached()).thenReturn(true);
-        List<Command> deliveries = new ArrayList<>();
-        List<InventoryDashboardService.Snapshot> applied = new ArrayList<>();
+        List<Command> deliveries = new CopyOnWriteArrayList<>();
+        List<InventoryDashboardService.Snapshot> applied = new CopyOnWriteArrayList<>();
         doAnswer(invocation -> {
                     deliveries.add(invocation.getArgument(0));
                     return null;
@@ -266,7 +313,7 @@ class UC005InventoryDashboardTest extends SpringBrowserlessTest {
                 })
                 .when(ui)
                 .access(any(Command.class));
-        List<InventoryDashboardService.Snapshot> snapshots = new ArrayList<>();
+        List<InventoryDashboardService.Snapshot> snapshots = new CopyOnWriteArrayList<>();
         dashboardService.registerDashboard(ui, snapshots::add);
         snapshots.clear();
 

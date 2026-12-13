@@ -38,6 +38,22 @@
 | BR-04 | Dashboard metrics are recalculated after stock or alert-review state changes commit |
 | BR-05 | Only current data is shown; historical comparisons are not included |
 
+### Multi-instance refresh
+
+All instances share PostgreSQL. Statement triggers on products, stocks, stock history, and low-stock alerts issue
+`NOTIFY retailstore_inventory_changed`; PostgreSQL delivers notifications only after the transaction commits.
+Each instance maintains its own `LISTEN` connection and refreshes only its attached Vaadin UIs. The service's local
+locks order snapshots within that instance; they are deliberately not distributed locks.
+
+The listener reloads current state after reconnecting and every five seconds (`app.dashboard.recovery-interval-ms`)
+to recover missed notifications. Notifications are invalidation hints, not durable business events. Repeated identical
+snapshots do not redraw the UI, and a batch of notifications produces one shared snapshot for local dashboards.
+
+Deployment requires a session-affine PostgreSQL connection for `LISTEN` (direct PostgreSQL or session-mode pooling,
+not PgBouncer transaction pooling). Allow one additional database connection per application instance outside Hikari,
+and include it when sizing PostgreSQL's connection limit. Use the same database and schema on every instance.
+Vaadin sessions still require load-balancer affinity; this refresh mechanism does not replicate HTTP sessions.
+
 ---
 
 ## Acceptance Criteria
