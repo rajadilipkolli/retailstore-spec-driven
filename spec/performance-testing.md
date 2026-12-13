@@ -47,11 +47,11 @@ only through an explicit Maven profile or Taskfile command.
 
 | Parameter | Default |
 |---|---:|
-| Concurrent virtual users | 100 |
+| Concurrent virtual users | 200 |
 | Ramp-up | 30 seconds |
 | Steady-state duration | 5 minutes |
-| Maximum p95 response time | 3,000 ms |
-| Maximum p99 response time | 5,000 ms |
+| Maximum p95 response time | 2,000 ms |
+| Maximum p99 response time | 3,000 ms |
 | Allowed failed assertions | 0 |
 | Allowed HTTP 5xx responses | 0 |
 
@@ -152,8 +152,8 @@ The run fails when any of the following occurs:
 
 - One or more functional assertions fail.
 - Any measured request returns HTTP 5xx.
-- Global or flow-specific p95 exceeds 3,000 ms.
-- Global or flow-specific p99 exceeds 5,000 ms.
+- Global or flow-specific p95 exceeds 2,000 ms.
+- Global or flow-specific p99 exceeds 3,000 ms.
 - The application stops responding or restarts during the run.
 - HikariCP or PostgreSQL reports connection exhaustion or repeated connection acquisition failure.
 - Vaadin displays an offline/reconnect failure in the browser smoke scenario.

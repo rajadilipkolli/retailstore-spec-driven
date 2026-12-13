@@ -17,11 +17,11 @@ public record PerformanceRunConfiguration(
         return new PerformanceRunConfiguration(
                 required("performance.baseUrl"),
                 required("performance.runnerToken"),
-                positiveInt("performance.users", 100),
+                positiveInt("performance.users", 200),
                 Duration.ofSeconds(positiveInt("performance.rampSeconds", 30)),
                 Duration.ofSeconds(positiveInt("performance.durationSeconds", 300)),
-                positiveInt("performance.p95Ms", 3_000),
-                positiveInt("performance.p99Ms", 5_000));
+                positiveInt("performance.p95Ms", 2_000),
+                positiveInt("performance.p99Ms", 3_000));
     }
 
     private static String required(String property) {
