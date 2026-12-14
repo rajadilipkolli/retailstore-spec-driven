@@ -167,7 +167,7 @@ jobs:
 
       - name: Upload performance reports
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: performance-reports-${{ github.sha }}
           path: target/performance-reports/
