@@ -18,7 +18,7 @@
         <taikai.version>3.1.0</taikai.version>
         <tc-mailpit.version>1.4.1</tc-mailpit.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
-        <gatling.version>3.16.1</gatling.version>
+        <gatling.version>3.17.0</gatling.version>
         <gatling-maven-plugin.version>4.23.0</gatling-maven-plugin.version>
     </properties>
 
