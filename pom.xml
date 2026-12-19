@@ -9,7 +9,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <vaadin.version>25.3.8</vaadin.version>
+        <vaadin.version>25.4.0</vaadin.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
 
         <spotless.version>3.12.0</spotless.version>
