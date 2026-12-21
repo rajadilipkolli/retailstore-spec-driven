@@ -14,7 +14,7 @@
     "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "6.3.1",
-    "magic-string": "1.5.1",
+    "magic-string": "1.5.2",
     "playwright": "^1.63.0",
     "rollup-plugin-brotli": "3.1.0",
     "rollup-plugin-visualizer": "7.3.0",
